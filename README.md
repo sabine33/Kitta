@@ -2,7 +2,7 @@
 
 A personal NEPSE portfolio manager. Connect MeroShare once and Kitta keeps your holdings, WACC, purchase lots and demat history in sync, prices them every 10 minutes during market hours, and shows what you'd actually take home after commission, SEBON fee, DP charge and capital gains tax.
 
-One SvelteKit app, one container, one database (Turso).
+One SvelteKit app, one Node process, one database (Turso).
 
 ## What's in Phase 1
 
@@ -42,14 +42,13 @@ Tables are created automatically on first boot.
 
 ## Deploy on Dokploy
 
-1. Push this repo to GitHub (`main`).
-2. In Dokploy: **Create Application**, choose **GitHub** as the source, pick the repo and the `main` branch.
-3. **Build type:** Dockerfile (path `Dockerfile`).
-4. **Environment:** paste the variables above.
-5. **Domains:** add your domain, container port `3000`, HTTPS on. Set `ORIGIN` to that URL.
-6. Deploy. Turn on **Autodeploy** so every push to `main` redeploys.
+1. In Dokploy: **Create Application**, source **GitHub**, repo `sabine33/kitta`, branch `main`.
+2. **Build type: Railpack.** It detects Node 22 from `package.json`, runs `npm ci` and `npm run build`, and starts with `npm start`. No config needed. (The included `Dockerfile` is a fallback if you'd rather pin the build yourself: pick build type **Dockerfile** instead.)
+3. **Environment:** paste the variables above.
+4. **Domains:** add your domain, container port `3000`, HTTPS on. Set `ORIGIN` to that URL and `PORT=3000`.
+5. Deploy, then turn on **Autodeploy** so every push to `main` ships.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs type checks, tests, a production build and a Docker build on every push and PR. If you'd rather have Actions trigger the deploy only after checks pass, turn off Dokploy's autodeploy, copy the app's **Deploy webhook URL** from Dokploy, and save it as the repo secret `DOKPLOY_DEPLOY_URL`.
+GitHub Actions (`.github/workflows/ci.yml`) type-checks, tests and builds every push and PR in about a minute. If you want broken builds to never reach production, turn off Dokploy's Autodeploy and save the app's deploy webhook URL as the repo secret `DOKPLOY_DEPLOY_URL`; Actions then deploys only after the checks pass.
 
 Run only one replica: the scheduler lives inside the app process.
 
