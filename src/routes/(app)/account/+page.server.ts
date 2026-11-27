@@ -4,6 +4,7 @@ import { capitals, MeroShareError } from '#lib/server/meroshare.ts';
 import { disconnect, syncMeroShare, syncQuotes, type Profile } from '#lib/server/sync.ts';
 import { computeSignals, getSettings } from '#lib/server/market.ts';
 import { testAlert } from '#lib/server/alerts.ts';
+import { subscriptionCount } from '#lib/server/push.ts';
 import { setKv } from '#lib/server/db.ts';
 
 export async function load() {
@@ -14,6 +15,7 @@ export async function load() {
 		lastSync: (await getKv<string>('ms_last_sync')) ?? null,
 		capitals: connected ? [] : await capitals(),
 		settings: await getSettings(),
+		devices: await subscriptionCount(),
 		log: await all<{ kind: string; ok: number; message: string; at: string }>(
 			'SELECT kind, ok, message, at FROM sync_log ORDER BY id DESC LIMIT 8'
 		)
@@ -75,8 +77,7 @@ export const actions = {
 	},
 	testAlert: async () => {
 		const { ntfyTopic } = await getSettings();
-		if (!ntfyTopic) return fail(400, { error: 'Save an alert topic first.' });
-		return (await testAlert(ntfyTopic)) ? { done: 'Test alert sent. Check the ntfy app.' } : fail(400, { error: 'Could not reach ntfy.sh.' });
+		return (await testAlert(ntfyTopic)) ? { done: 'Test notification sent.' } : fail(400, { error: 'No device received it. Turn on notifications first.' });
 	},
 	analyse: async () => {
 		try {

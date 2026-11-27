@@ -109,6 +109,34 @@
 	</section>
 {/if}
 
+{#if d.swing?.buy || data.swing}
+	<section class="sheet block">
+		<h2>Swing trade</h2>
+		{#if data.swing}
+			{@const sw = data.swing}
+			<p class="swing-status">
+				{#if sw.exit === 'rsi'}<span class="tag sell">Sell tomorrow</span> RSI closed at {sw.rsi.toFixed(0)}, back above 50.
+				{:else if sw.exit === 'time'}<span class="tag sell">Sell tomorrow</span> {sw.sessions} sessions without a rebound; the rule says exit.
+				{:else}<span class="tag">Hold</span> RSI {sw.rsi.toFixed(0)}. Sell when it closes above 50 (session {sw.sessions} of 60 max).{/if}
+			</p>
+			<p class="muted small-p">Bought at {rs2(sw.entryPrice)} on {longDate(sw.entryDate)}{sw.qty ? `, ${sw.qty} units` : ''}. Now {rs2(sw.ltp)} (<span class={tone(sw.ltp - sw.entryPrice)}>{pct((sw.ltp / sw.entryPrice - 1) * 100)}</span> before charges).</p>
+			<form method="POST" action="?/untrack" use:enhance><button class="btn quiet">Stop tracking</button></form>
+		{:else}
+			<p>Oversold: RSI {d.snap.rsi.toFixed(0)}. The swing rule buys near tomorrow’s close and sells the day after RSI closes above 50, usually within 2–4 weeks.</p>
+			{#if d.swing.bt.trades >= 3}
+				<p class="muted small-p">On {i.symbol}: {d.swing.bt.trades} past swings, {p0(d.swing.bt.winRate)} profitable, {p1(d.swing.bt.avgReturn)} average after fees and tax.</p>
+			{:else}
+				<p class="muted small-p">Too few past swings on {i.symbol} to judge it alone ({d.swing.bt.trades}).</p>
+			{/if}
+			<form method="POST" action="?/track" use:enhance class="track">
+				<div class="field"><label for="bp">Bought at</label><input id="bp" name="price" type="number" step="0.1" inputmode="decimal" value={i.ltp} required /></div>
+				<div class="field"><label for="bq">Units</label><input id="bq" name="qty" type="number" inputmode="numeric" min="10" step="10" placeholder="Optional" /></div>
+				<button class="btn">I bought it, track the exit</button>
+			</form>
+		{/if}
+	</section>
+{/if}
+
 <section class="sheet block">
 	<h2>Why {i.score}</h2>
 	<ul class="parts">
@@ -348,6 +376,26 @@
 	}
 	.watch p {
 		font-size: var(--t-xs);
+	}
+	.swing-status {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		font-size: var(--t-sm);
+	}
+	.small-p {
+		margin: 8px 0 12px;
+		font-size: var(--t-sm);
+	}
+	.track {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 12px;
+		margin-top: 12px;
+	}
+	.track .btn {
+		grid-column: 1 / -1;
 	}
 	.disclaimer {
 		margin: 20px 8px 0;

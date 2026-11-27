@@ -11,9 +11,9 @@
 		zone: 'in' | 'above' | 'below' | null;
 		watched: boolean;
 		held: boolean;
-		data: { setup: { entryLow: number; entryHigh: number; stop: number; target1: number } | null; blocked: string | null };
+		data: { setup: { entryLow: number; entryHigh: number; stop: number; target1: number } | null; blocked: string | null; swing?: boolean; rsi?: number };
 	};
-	let { i }: { i: Row } = $props();
+	let { i, mode = 'idea' }: { i: Row; mode?: 'idea' | 'swing' } = $props();
 	const zoneText = { in: 'In buy zone', above: 'Above zone', below: 'Below zone' } as const;
 </script>
 
@@ -24,7 +24,10 @@
 		<span class="muted name">{i.kind ? KIND_LABEL[i.kind] : (i.data.blocked ?? i.name)}</span>
 	</span>
 	<span class="nums">
-		{#if i.data.setup}
+		{#if mode === 'swing'}
+			<span>{rs2(i.ltp)}</span>
+			<span class="muted">RSI {i.data.rsi?.toFixed(0)}, oversold</span>
+		{:else if i.data.setup}
 			<span>Buy {rs2(i.data.setup.entryLow)}–{rs2(i.data.setup.entryHigh)}</span>
 			<span class="muted">Now {rs2(i.ltp)}{#if i.zone === 'in'}, <span class="up">{zoneText.in.toLowerCase()}</span>{/if}</span>
 		{:else}

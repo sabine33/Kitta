@@ -10,6 +10,8 @@ import {
 	findSetup,
 	flags,
 	indicators,
+	isSwingBuy,
+	swingBacktest,
 	MIN_IDEA_SCORE,
 	MIN_TURNOVER,
 	mood,
@@ -179,6 +181,10 @@ export interface SignalData {
 	sectorPe: number | null;
 	adjustments: { date: string; ratio: number }[];
 	asOf: string;
+	/** Oversold swing: buy signal today, and the rule replayed on this stock. */
+	swing: { buy: boolean; bt: BacktestStats };
+	/** Sessions in the stored series, for counting swing hold time. */
+	dates?: string[];
 }
 
 export interface Evidence {
@@ -187,6 +193,8 @@ export interface Evidence {
 	danger: BacktestStats;
 	normal: BacktestStats;
 	random: BacktestStats;
+	swing: BacktestStats & { days: number };
+	swingBase: BacktestStats;
 	from: string;
 	to: string;
 }
@@ -257,7 +265,7 @@ export function computeSignals(): Promise<Meta> {
 				if (pe && pe < 300) sectorPes.set(w.sec.sector, [...(sectorPes.get(w.sec.sector) ?? []), pe]);
 			}
 
-			const ev = { dip: [] as number[], atClose: [] as number[], danger: [] as number[], normal: [] as number[], random: [] as number[] };
+			const ev = { dip: [] as number[], atClose: [] as number[], danger: [] as number[], normal: [] as number[], random: [] as number[], swing: [] as number[], swingBase: [] as number[], swingDays: 0 };
 			const stmts: { sql: string; args: InValue[] }[] = [];
 			let ideas = 0;
 			for (const w of work) {
@@ -273,6 +281,10 @@ export function computeSignals(): Promise<Meta> {
 				ev.danger.push(...bt.danger);
 				ev.normal.push(...bt.normal);
 				ev.random.push(...bt.random);
+				const sw = swingBacktest(w.s, w.ind);
+				ev.swing.push(...sw.trades);
+				ev.swingBase.push(...sw.baseline);
+				ev.swingDays += sw.days;
 				const fl = flags(w.snap);
 				const data: SignalData = {
 					snap: w.snap,
@@ -286,7 +298,8 @@ export function computeSignals(): Promise<Meta> {
 					pe: peOf(w.snap.price, f),
 					sectorPe: ctx.sectorPe,
 					adjustments: w.events.slice(0, 5),
-					asOf: w.s.dates[i]
+					asOf: w.s.dates[i],
+					swing: { buy: isSwingBuy(w.snap, f), bt: stats(sw.trades) }
 				};
 				const from = Math.max(0, w.s.close.length - SERIES_KEEP);
 				const series = { d: w.s.dates.slice(from), c: w.s.close.slice(from).map((x) => Math.round(x * 100) / 100) };
@@ -306,7 +319,7 @@ export function computeSignals(): Promise<Meta> {
 				universe: work.length,
 				ideas,
 				mood: mood(work.map((w) => w.snap)),
-				evidence: { dip: stats(ev.dip), atClose: stats(ev.atClose), danger: stats(ev.danger), normal: stats(ev.normal), random: stats(ev.random), from: earliest, to: latest }
+				evidence: { dip: stats(ev.dip), atClose: stats(ev.atClose), danger: stats(ev.danger), normal: stats(ev.normal), random: stats(ev.random), swing: { ...stats(ev.swing), days: ev.swing.length ? ev.swingDays / ev.swing.length : 0 }, swingBase: stats(ev.swingBase), from: earliest, to: latest }
 			};
 			await setKv('signals_meta', meta);
 			await log('signals', true, `${work.length} stocks analysed, ${ideas} buy ideas, in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
@@ -422,3 +435,50 @@ export async function signalsStale(): Promise<boolean> {
 	if (!meta) return true;
 	return Date.now() - new Date(meta.computedAt).getTime() > 20 * 3600_000;
 }
+
+// ---------- swing tracking ----------
+
+export interface Swing {
+	symbol: string;
+	entryDate: string;
+	entryPrice: number;
+	qty: number | null;
+	ltp: number;
+	rsi: number;
+	sessions: number;
+	exit: 'rsi' | 'time' | null;
+}
+
+export async function getSwings(): Promise<Swing[]> {
+	const { isSwingExit } = await import('../analysis.ts');
+	const rows = await all<{ symbol: string; entry_date: string; entry_price: number; qty: number | null; data: string | null; series: string | null; ltp: number | null }>(
+		`SELECT w.symbol, w.entry_date, w.entry_price, w.qty, s.data, s.series, q.ltp
+		 FROM swings w LEFT JOIN signals s ON s.symbol = w.symbol LEFT JOIN quotes q ON q.symbol = w.symbol`
+	);
+	return rows.map((r) => {
+		const data = r.data ? (JSON.parse(r.data) as SignalData) : null;
+		const d = r.series ? (JSON.parse(r.series) as { d: string[] }).d : [];
+		const sessions = d.filter((x) => x > r.entry_date).length;
+		const rsi = data?.snap.rsi ?? 50;
+		return {
+			symbol: r.symbol,
+			entryDate: r.entry_date,
+			entryPrice: Number(r.entry_price),
+			qty: r.qty === null ? null : Number(r.qty),
+			ltp: Number(r.ltp ?? data?.snap.price ?? r.entry_price),
+			rsi,
+			sessions,
+			exit: isSwingExit(rsi, sessions)
+		};
+	});
+}
+
+export async function trackSwing(symbol: string, price: number, qty: number | null, date: string): Promise<void> {
+	await run(
+		`INSERT INTO swings (symbol, entry_date, entry_price, qty) VALUES (?, ?, ?, ?)
+		 ON CONFLICT(symbol) DO UPDATE SET entry_date=excluded.entry_date, entry_price=excluded.entry_price, qty=excluded.qty`,
+		[symbol, date, price, qty]
+	);
+}
+
+export const untrackSwing = (symbol: string) => run('DELETE FROM swings WHERE symbol = ?', [symbol]);

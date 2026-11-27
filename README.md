@@ -54,7 +54,13 @@ The rules come from backtests on NEPSE itself (summarised at the top of `src/lib
 
 **Price history lives in your Turso database** (`history` table, one row per scrip, about 8 MB). The first analysis downloads five years once; after that each evening only the newest month's file is fetched and the last week is refreshed. If the source disappears, analysis keeps running on what is stored.
 
-**Phone alerts:** install the free [ntfy](https://ntfy.sh) app, subscribe to a hard-to-guess topic, and enter it in Account. You get a push when a holding hits its stop or target, or a watched stock enters its buy zone (checked every 10 minutes in market hours).
+**Swing mode (active trading):** weekly and fortnightly rotations of every kind tested lost 17–43% a year to charges. The one short-term rule that held up: buy a liquid, profitable stock the session after its RSI closes under 30, sell the session after RSI closes back above 50 (max 60 sessions). Replayed: ~500 trades, 65% profitable, about +1% per ~19-session trade after fees and CGT, versus −0.8% for random entries over the same time. Most of the gain came in 2024. Track a swing from its stock page and Kitta tells you when to exit.
+
+**Install and notifications:** Kitta is a PWA. On Android, Chrome offers "Install app"; on iPhone, Safari → Share → Add to Home Screen (iOS 16.4+), then open it from the icon. In Account, tap **Turn on notifications**. VAPID keys are generated and stored automatically; nothing to configure. You get:
+- intraday (every 10 min in market hours): a holding hits its stop, target or sell-on-bounce price; a strong idea (score 85+) or a watched stock enters its buy zone;
+- evening: a holding's plan changes to Sell/Trim/Sell on bounce, swing buys for tomorrow, and exits for swings you track.
+
+[ntfy](https://ntfy.sh) is supported as a second channel (Account → ntfy topic).
 
 ## Deploy on Dokploy
 

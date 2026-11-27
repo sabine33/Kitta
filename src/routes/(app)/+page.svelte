@@ -56,9 +56,15 @@
 		</p>
 	</section>
 
-	{#if data.todo.length || data.zone.length}
+	{#if data.todo.length || data.zone.length || data.swings.length}
 		<section class="sheet list todo">
 			<h2>Do today</h2>
+			{#each data.swings as s (s.symbol)}
+				<a class="row" href="/ideas/{s.symbol}">
+					<span class="tag sell">Swing exit</span>
+					<span class="what"><strong>{s.symbol}</strong><span class="muted">{s.exit === 'rsi' ? 'Rebound done. Sell near tomorrow’s close' : '60 sessions up. Exit per the rule'}</span></span>
+				</a>
+			{/each}
 			{#each data.todo as t (t.symbol)}
 				<a class="row" href="/holdings/{t.symbol}">
 					<span class="tag {t.action}">{ACTION_LABEL[t.action]}</span>

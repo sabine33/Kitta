@@ -1,16 +1,19 @@
 <script lang="ts">
 	import IdeaRow from '#lib/components/IdeaRow.svelte';
-	import { ago } from '#lib/format.ts';
+	import { ago, rs2 } from '#lib/format.ts';
+	import { page } from '$app/state';
 
 	let { data } = $props();
-	let view = $state<'buy' | 'wait' | 'all'>('buy');
+	let view = $state<'buy' | 'swing' | 'wait' | 'all'>(page.url.searchParams.get('view') === 'swing' ? 'swing' : 'buy');
 	let query = $state('');
 	let showAll = $state(false);
 
 	const buy = $derived(data.rows.filter((r) => r.data.setup));
 	const wait = $derived(data.rows.filter((r) => r.data.blocked));
+	const swing = $derived(data.rows.filter((r) => r.data.swing));
 	const list = $derived.by(() => {
 		if (view === 'buy') return buy;
+		if (view === 'swing') return swing;
 		if (view === 'wait') return wait;
 		const q = query.trim().toUpperCase();
 		return q ? data.rows.filter((r) => r.symbol.includes(q) || r.name.toUpperCase().includes(q)) : data.rows;
@@ -51,9 +54,10 @@
 	</section>
 
 	<div class="segmented" role="tablist" aria-label="Filter ideas">
-		<button role="tab" aria-selected={view === 'buy'} onclick={() => (view = 'buy')}>Buy now <span>{buy.length}</span></button>
+		<button role="tab" aria-selected={view === 'buy'} onclick={() => (view = 'buy')}>Buy <span>{buy.length}</span></button>
+		<button role="tab" aria-selected={view === 'swing'} onclick={() => (view = 'swing')}>Swing <span>{swing.length}</span></button>
 		<button role="tab" aria-selected={view === 'wait'} onclick={() => (view = 'wait')}>Wait <span>{wait.length}</span></button>
-		<button role="tab" aria-selected={view === 'all'} onclick={() => (view = 'all')}>All stocks</button>
+		<button role="tab" aria-selected={view === 'all'} onclick={() => (view = 'all')}>All</button>
 	</div>
 
 	{#if view === 'all'}
@@ -61,12 +65,30 @@
 			<label class="sr-only" for="q">Search stocks</label>
 			<input id="q" type="search" placeholder="Search symbol or company" bind:value={query} autocomplete="off" />
 		</div>
+	{:else if view === 'swing'}
+		<section class="sheet block swing">
+			<h2>Oversold swing trades</h2>
+			<p>Buy near tomorrow’s close when a liquid, profitable stock’s RSI closes under 30. Sell the day after RSI closes back above 50, or after 60 sessions. Kitta notifies you for both.</p>
+			<p class="muted">Replayed on NEPSE {m.evidence.from.slice(0, 4)}–{m.evidence.to.slice(0, 4)} after fees and CGT: {m.evidence.swing.trades} trades, {(m.evidence.swing.winRate * 100).toFixed(0)}% profitable, {p1(m.evidence.swing.avgReturn)} average over about {Math.round(m.evidence.swing.days)} sessions, worst 5% {p1(m.evidence.swing.worst)}. Buying random stocks for the same time averaged {p1(m.evidence.swingBase.avgReturn)}. Most of the gain came in 2024; recent years were close to break-even.</p>
+			{#if data.swings.length}
+				<h3>You’re tracking</h3>
+				<ul class="tracking">
+					{#each data.swings as t}
+						<li>
+							<a href="/ideas/{t.symbol}"><strong>{t.symbol}</strong></a>
+							<span class="muted">bought {rs2(t.entryPrice)}, now {rs2(t.ltp)}, RSI {t.rsi.toFixed(0)}</span>
+							{#if t.exit}<span class="tag sell">Sell</span>{:else}<span class="tag">Hold</span>{/if}
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</section>
 	{:else if view === 'wait'}
 		<p class="explain muted">Good scores, but something about the price says hold off for now.</p>
 	{/if}
 
 	<section class="sheet list">
-		{#each shown as i (i.symbol)}<IdeaRow {i} />{:else}<p class="empty muted">Nothing here today.</p>{/each}
+		{#each shown as i (i.symbol)}<IdeaRow {i} mode={view === 'swing' ? 'swing' : 'idea'} />{:else}<p class="empty muted">Nothing here today.</p>{/each}
 	</section>
 	{#if list.length > shown.length}
 		<button class="btn quiet more" onclick={() => (showAll = true)}>Show all {list.length}</button>
@@ -159,6 +181,32 @@
 	}
 	.search {
 		margin-bottom: 12px;
+	}
+	.swing p {
+		font-size: var(--t-sm);
+		max-width: 64ch;
+	}
+	.swing p + p {
+		margin-top: 8px;
+	}
+	.swing h3 {
+		margin-top: 16px;
+		font-size: var(--t-sm);
+		font-weight: 700;
+	}
+	.tracking {
+		list-style: none;
+		margin: 8px 0 0;
+		padding: 0;
+		display: grid;
+		gap: 8px;
+		font-size: var(--t-sm);
+	}
+	.tracking li {
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		gap: 10px;
+		align-items: center;
 	}
 	.explain {
 		margin: 0 8px 12px;

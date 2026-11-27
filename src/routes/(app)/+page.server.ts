@@ -1,5 +1,5 @@
 import { getPortfolio } from '#lib/server/portfolio.ts';
-import { getIdeas, getMeta, getPlans } from '#lib/server/market.ts';
+import { getIdeas, getMeta, getPlans, getSwings } from '#lib/server/market.ts';
 import type { HoldingPlan } from '#lib/analysis.ts';
 
 export async function load() {
@@ -9,6 +9,7 @@ export async function load() {
 		getIdeas().catch(() => []),
 		getMeta()
 	]);
+	const swings = (await getSwings().catch(() => [])).filter((s) => s.exit);
 	const todo = [...plans]
 		.filter(([, p]) => p.action !== 'hold')
 		.map(([symbol, p]) => ({ symbol, action: p.action, headline: p.headline, urgency: p.urgency }))
@@ -20,5 +21,5 @@ export async function load() {
 		.sort((a, b) => Number(b.watched) - Number(a.watched) || b.score - a.score)
 		.slice(0, 3)
 		.map((i) => ({ symbol: i.symbol, score: i.score, zone: i.zone, watched: i.watched, low: i.data.setup!.entryLow, high: i.data.setup!.entryHigh }));
-	return { portfolio, todo, zone, mood: meta?.mood ?? null };
+	return { portfolio, todo, zone, swings, mood: meta?.mood ?? null };
 }

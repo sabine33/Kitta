@@ -1,12 +1,14 @@
 import { error } from '@sveltejs/kit';
-import { capitalOf, getIdea, getMeta, getPlans, getSettings, toggleWatch } from '#lib/server/market.ts';
+import { capitalOf, getIdea, getMeta, getPlans, getSettings, getSwings, toggleWatch, trackSwing, untrackSwing } from '#lib/server/market.ts';
+import { fail } from '@sveltejs/kit';
+import { npt } from '#lib/server/time.ts';
 import { getPortfolio } from '#lib/server/portfolio.ts';
 import { size } from '#lib/analysis.ts';
 import { commission, estimateSell, FEES } from '#lib/fees.ts';
 
 export async function load({ params }) {
 	const symbol = params.symbol.toUpperCase();
-	const [found, set, meta, portfolio] = await Promise.all([getIdea(symbol), getSettings(), getMeta(), getPortfolio()]);
+	const [found, set, meta, portfolio, swings] = await Promise.all([getIdea(symbol), getSettings(), getMeta(), getPortfolio(), getSwings()]);
 	if (!found) error(404, `No analysis for ${symbol}. Kitta covers equities with recent trading.`);
 	const { idea, points } = found;
 	const held = portfolio.holdings.find((h) => h.symbol === symbol) ?? null;
@@ -29,10 +31,23 @@ export async function load({ params }) {
 			half
 		};
 	}
-	return { idea, points, plan, held: held && { qty: held.qty, wacc: held.wacc, pnl: held.pnl, pnlPct: held.pnlPct }, trade, settings: set, meta: meta ?? null };
+	const swing = swings.find((x) => x.symbol === symbol) ?? null;
+	return { swing, idea, points, plan, held: held && { qty: held.qty, wacc: held.wacc, pnl: held.pnl, pnlPct: held.pnlPct }, trade, settings: set, meta: meta ?? null };
 }
 
 export const actions = {
+	track: async ({ params, request }) => {
+		const f = await request.formData();
+		const price = Number(f.get('price'));
+		const qty = Number(f.get('qty')) || null;
+		if (!(price > 0)) return fail(400, { error: 'Enter the price you bought at.' });
+		await trackSwing(params.symbol.toUpperCase(), price, qty, npt().date);
+		return { tracked: true };
+	},
+	untrack: async ({ params }) => {
+		await untrackSwing(params.symbol.toUpperCase());
+		return { tracked: false };
+	},
 	watch: async ({ params }) => {
 		const on = await toggleWatch(params.symbol.toUpperCase());
 		return { watching: on };

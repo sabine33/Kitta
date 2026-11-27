@@ -656,3 +656,49 @@ export function planHolding(
 export function zoneStatus(price: number, low: number, high: number): 'in' | 'above' | 'below' {
 	return price < low ? 'below' : price > high ? 'above' : 'in';
 }
+
+// ---------- swing trades (active, 2–4 weeks) ----------
+//
+// The one short-term rule that held up on NEPSE: buy a liquid, profitable stock the
+// session after its RSI closes under 30, sell the session after RSI closes back above
+// 50 (or after 60 sessions). Weekly/fortnightly rotations of any kind lost 17–43% a
+// year to charges. The edge here is small and uneven by year; the app shows the
+// replayed numbers next to every signal.
+
+export const SWING = { buyBelow: 30, sellAbove: 50, maxHold: 60, minTurnover: 1e7 } as const;
+
+export function isSwingBuy(s: Snapshot, f: Fundamentals | null): boolean {
+	return s.rsi < SWING.buyBelow && s.turnover20 >= SWING.minTurnover && !(f && f.eps !== null && f.eps <= 0);
+}
+
+export function isSwingExit(rsiNow: number, sessionsHeld: number): 'rsi' | 'time' | null {
+	if (rsiNow > SWING.sellAbove) return 'rsi';
+	if (sessionsHeld >= SWING.maxHold) return 'time';
+	return null;
+}
+
+/** Replays the swing rule with next-session entries and exits. Also returns a random-entry baseline with the same typical hold. */
+export function swingBacktest(s: Series, ind: Indicators, start = 260): { trades: number[]; baseline: number[]; days: number } {
+	const c = ind.close;
+	const r = ind.rsi;
+	const trades: number[] = [];
+	const baseline: number[] = [];
+	let days = 0;
+	const liquid = (i: number) => windowAvg(s.turnover, i - 19, i) >= SWING.minTurnover;
+	for (let k = start; k + 19 < c.length; k += 7) if (liquid(k)) baseline.push(netReturn(c[k + 19] / c[k] - 1));
+	let i = start;
+	while (i < c.length - 3) {
+		if (!(r[i] < SWING.buyBelow) || !liquid(i)) {
+			i++;
+			continue;
+		}
+		const e = i + 1;
+		let j = e + 1;
+		for (; j < c.length - 1 && j < e + SWING.maxHold; j++) if (r[j] > SWING.sellAbove) break;
+		const x = Math.min(j + 1, c.length - 1); // sell the session after the signal
+		trades.push(netReturn(c[x] / c[e] - 1));
+		days += x - e;
+		i = x + 1;
+	}
+	return { trades, baseline, days };
+}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { ago } from '#lib/format.ts';
+	import PushToggle from '#lib/components/PushToggle.svelte';
 
 	let { data, form } = $props();
 	let busy = $state<string | null>(null);
@@ -13,7 +14,7 @@
 		};
 	};
 
-	const kinds: Record<string, string> = { meroshare: 'MeroShare', quotes: 'Prices', daily: 'Daily update', signals: 'Analysis' };
+	const kinds: Record<string, string> = { meroshare: 'MeroShare', quotes: 'Prices', daily: 'Daily update', signals: 'Analysis', history: 'Price history' };
 </script>
 
 <svelte:head><title>Account</title></svelte:head>
@@ -68,6 +69,17 @@
 {/if}
 
 <section class="sheet block">
+	<h2>Notifications</h2>
+	<p class="muted small">Buy points for strong ideas and watched stocks, sell points for your holdings, and swing signals. {data.devices === 1 ? '1 device' : `${data.devices} devices`} subscribed.</p>
+	<div class="push-wrap"><PushToggle /></div>
+	{#if data.devices || data.settings.ntfyTopic}
+		<form method="POST" action="?/testAlert" use:enhance={submit('test')}>
+			<button class="btn quiet" disabled={!!busy}>{busy === 'test' ? 'Sending…' : 'Send a test notification'}</button>
+		</form>
+	{/if}
+</section>
+
+<section class="sheet block">
 	<h2>Trading rules</h2>
 	<p class="muted small">Kitta sizes every buy idea and sets stops from these.</p>
 	<form class="connect" method="POST" action="?/settings" use:enhance={submit('settings')}>
@@ -94,15 +106,12 @@
 			</div>
 		</div>
 		<div class="field">
-			<label for="ntfy">Phone alerts topic</label>
+			<label for="ntfy">ntfy topic (optional)</label>
 			<input id="ntfy" name="ntfyTopic" autocomplete="off" spellcheck="false" placeholder="e.g. kitta-sabin-7f3k" value={data.settings.ntfyTopic} />
-			<small>Install the free ntfy app, subscribe to a hard-to-guess topic name, and enter the same name here. Alerts: stop hit, target reached, watched stock in its buy zone.</small>
+			<small>A second channel if you prefer the ntfy app: subscribe to a hard-to-guess topic there and enter it here.</small>
 		</div>
 		<div class="actions">
 			<button class="btn" disabled={!!busy}>{busy === 'settings' ? 'Saving…' : 'Save rules'}</button>
-			{#if data.settings.ntfyTopic}
-				<button class="btn quiet" formaction="?/testAlert" disabled={!!busy}>Send test alert</button>
-			{/if}
 		</div>
 	</form>
 	<form method="POST" action="?/analyse" use:enhance={submit('analyse')} class="analyse">
@@ -138,6 +147,9 @@
 </section>
 
 <style>
+	.push-wrap {
+		margin: 14px 0;
+	}
 	.two {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
