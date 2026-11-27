@@ -72,7 +72,7 @@
 
 	{#if data.buys.length || data.skipped}
 		<p class="foot muted">
-			{#if data.skipped}{data.skipped} more {data.skipped === 1 ? 'buy was' : 'buys were'} left out because your cash on file runs out.{/if}
+			{#if data.skipped}Left out because your cash on file runs out: {data.left.join(', ')}.{/if}
 			New buys use {rs(data.spend)} and risk about Rs {rs(data.risk)} in total ({data.riskPct}% per trade).
 			{#if data.cash > 0}Cash on file: Rs {rs(data.cash)}.{:else}Enter your cash in Account so buys stay within it.{/if}
 			{#if data.mood && data.mood.sizeFactor < 1}Sizes are cut to {Math.round(data.mood.sizeFactor * 100)}% because the market is {data.mood.level}.{/if}

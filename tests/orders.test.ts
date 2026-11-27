@@ -35,3 +35,10 @@ test('swing exit is skipped when the holding already has a sell', () => {
 	const r2 = buildOrders({ ...base, holdings: [{ symbol: 'ABC', qty: 100, ltp: 100 }], plans: new Map(), swings: [sw] });
 	assert.equal(r2.sells[0].kind, 'swing-exit');
 });
+
+test('with limited cash the higher-scored idea is bought before an add on a holding', () => {
+	const idea = (symbol: string, score: number) => ({ symbol, name: symbol, sector: '', score, kind: 'value', ltp: 100, pct: 0, zone: 'in', watched: false, held: false, data: { setup: { entryLow: 98, entryHigh: 101, stop: 90, target1: 120 }, swing: { buy: false } } }) as never;
+	const r = buildOrders({ ...base, holdings: [{ symbol: 'OWN', qty: 10, ltp: 100 }], plans: new Map([['OWN', plan({ action: 'add', qty: 100, price: 98, priceHigh: 102 })]]), ideas: [idea('OWN', 90), idea('NEW', 100)], set: { ...DEFAULT_SETTINGS, cash: 10500 } });
+	assert.equal(r.buys[0].symbol, 'NEW');
+	assert.deepEqual(r.left, ['OWN']);
+});

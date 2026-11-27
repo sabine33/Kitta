@@ -39,7 +39,7 @@ const sellAt = (ltp: number) => tick(ltp * 0.995);
 const MAX_NEW_BUYS = 3;
 const MAX_SWING_BUYS = 3;
 
-export function buildOrders(i: OrderInput): { sells: Ticket[]; buys: Ticket[]; spend: number; risk: number; skipped: number } {
+export function buildOrders(i: OrderInput): { sells: Ticket[]; buys: Ticket[]; spend: number; risk: number; skipped: number; left: string[] } {
 	const sells: Ticket[] = [];
 	const held = new Map(i.holdings.map((h) => [h.symbol, h]));
 
@@ -72,6 +72,7 @@ export function buildOrders(i: OrderInput): { sells: Ticket[]; buys: Ticket[]; s
 	let spend = 0;
 	let risk = 0;
 	let skipped = 0;
+	const left: string[] = [];
 	const room = () => (i.set.cash > 0 ? i.set.cash - spend : Infinity);
 	const push = (t: Ticket) => {
 		if (t.qty <= 0) return false;
@@ -85,25 +86,37 @@ export function buildOrders(i: OrderInput): { sells: Ticket[]; buys: Ticket[]; s
 		return true;
 	};
 
-	let adds = 0;
-	for (const [symbol, p] of i.plans) {
-		if (p.action !== 'add' || !p.price || !p.priceHigh || p.qty <= 0 || adds >= MAX_NEW_BUYS) continue;
-		const h = held.get(symbol);
-		const limit = tick(h && h.ltp > 0 && h.ltp < p.priceHigh ? Math.max(h.ltp, p.price) : p.priceHigh);
-		const ok = push({ side: 'buy', symbol, qty: p.qty, limit, timing: h && h.ltp <= p.priceHigh ? 'now' : 'wait', why: p.headline, stop: p.stop, target: p.target, amount: p.qty * limit, risk: p.qty * Math.max(0, limit - p.stop), kind: 'add', urgency: 20 });
-		if (ok) adds++;
-	}
-
+	// Adds on holdings and fresh ideas compete for the same cash, best score first,
+	// so the top pick is always the first buy on the list.
 	const mine = new Set(i.holdings.map((h) => h.symbol));
-	const fresh = i.ideas.filter((x) => !mine.has(x.symbol) && x.data.setup && x.kind && x.zone !== 'below').sort((a, b) => b.score - a.score);
-	let n = 0;
-	for (const x of fresh) {
-		if (n >= MAX_NEW_BUYS) break;
-		n++;
-		const st = x.data.setup!;
-		const limit = tick(x.zone === 'in' ? Math.min(x.ltp, st.entryHigh) : st.entryHigh);
-		const sz = size(i.capital, limit, st.stop, i.set, i.sizeFactor);
-		push({ side: 'buy', symbol: x.symbol, qty: sz.qty, limit, timing: x.zone === 'in' ? 'now' : 'wait', why: `Buy idea, score ${x.score}. ${x.zone === 'in' ? 'In the entry zone' : 'Wait for the dip into the zone'}`, stop: st.stop, target: st.target1, amount: sz.amount, risk: sz.risk, kind: 'idea', urgency: 10 });
+	const score = new Map(i.ideas.map((x) => [x.symbol, x.score]));
+	const cands: { score: number; make: () => Ticket }[] = [];
+	for (const [symbol, p] of i.plans) {
+		if (p.action !== 'add' || !p.price || !p.priceHigh || p.qty <= 0) continue;
+		const h = held.get(symbol);
+		cands.push({
+			score: score.get(symbol) ?? 0,
+			make: () => {
+				const limit = tick(h && h.ltp > 0 && h.ltp < p.priceHigh! ? Math.max(h.ltp, p.price!) : p.priceHigh!);
+				return { side: 'buy', symbol, qty: p.qty, limit, timing: h && h.ltp <= p.priceHigh! ? 'now' : 'wait', why: `${p.headline}. You already own it`, stop: p.stop, target: p.target, amount: p.qty * limit, risk: p.qty * Math.max(0, limit - p.stop), kind: 'add', urgency: 20 };
+			}
+		});
+	}
+	for (const x of i.ideas.filter((x) => !mine.has(x.symbol) && x.data.setup && x.kind && x.zone !== 'below')) {
+		cands.push({
+			score: x.score,
+			make: () => {
+				const st = x.data.setup!;
+				const limit = tick(x.zone === 'in' ? Math.min(x.ltp, st.entryHigh) : st.entryHigh);
+				const sz = size(i.capital, limit, st.stop, i.set, i.sizeFactor);
+				return { side: 'buy', symbol: x.symbol, qty: sz.qty, limit, timing: x.zone === 'in' ? 'now' : 'wait', why: `Buy idea, score ${x.score}. ${x.zone === 'in' ? 'In the entry zone' : 'Wait for the dip into the zone'}`, stop: st.stop, target: st.target1, amount: sz.amount, risk: sz.risk, kind: 'idea', urgency: 10 };
+			}
+		});
+	}
+	cands.sort((a, b) => b.score - a.score);
+	for (const c of cands.slice(0, MAX_NEW_BUYS)) {
+		const t = c.make();
+		if (!push(t)) left.push(t.symbol);
 	}
 
 	let sw = 0;
@@ -114,11 +127,12 @@ export function buildOrders(i: OrderInput): { sells: Ticket[]; buys: Ticket[]; s
 		const limit = tick(x.ltp);
 		const stop = tick(limit * (1 - stopPctFor(x.data.snap, i.set)));
 		const sz = size(i.capital, limit, stop, i.set, i.sizeFactor);
-		push({ side: 'buy', symbol: x.symbol, qty: sz.qty, limit, timing: 'now', why: 'Swing buy: oversold. Sell when the rebound is done', stop, target: null, amount: sz.amount, risk: sz.risk, kind: 'swing', urgency: 5 });
+		const t: Ticket = { side: 'buy', symbol: x.symbol, qty: sz.qty, limit, timing: 'now', why: 'Swing buy: oversold. Sell when the rebound is done', stop, target: null, amount: sz.amount, risk: sz.risk, kind: 'swing', urgency: 5 };
+		if (!push(t)) left.push(t.symbol);
 	}
 
 	sells.sort((a, b) => b.urgency - a.urgency);
-	return { sells, buys, spend, risk, skipped };
+	return { sells, buys, spend, risk, skipped, left };
 }
 
 /** One line per order, in the order you'd type it into TMS. */
