@@ -41,7 +41,8 @@ export function movement(description: string, credit: number): string {
 	if (s.includes('IPO') || s.includes('INITIAL PUBLIC')) return 'IPO allotment';
 	if (s.includes('BONUS')) return 'Bonus shares';
 	if (s.includes('RIGHT')) return 'Right shares';
-	if (s.includes('MERGE')) return 'Merger';
+	if (s.includes('MERGE')) return s.includes(' DB ') ? 'Merger, units removed' : 'Merger';
+	if (s.includes('REARRANGEMENT')) return 'Units rearranged';
 	if (s.includes('FPO')) return 'FPO allotment';
 	if (s.includes('DEMAT')) return 'Dematerialised';
 	if (s.includes('ON-CR')) return 'Bought';

@@ -64,29 +64,72 @@ async function pool<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>): Prom
 	return out;
 }
 
-/** Daily closes and turnover for every scrip, oldest first. */
-export async function loadAllSeries(months = MONTHS): Promise<Map<string, Series>> {
+type Hist = Map<string, Series>;
+
+/** Everything stored so far, oldest first. One row per scrip. */
+export async function loadHistory(): Promise<Hist> {
+	const rows = await all<{ symbol: string; d: string; c: string; t: string }>('SELECT symbol, d, c, t FROM history');
+	const map: Hist = new Map();
+	for (const r of rows) map.set(r.symbol, { dates: JSON.parse(r.d), close: JSON.parse(r.c), turnover: JSON.parse(r.t) });
+	return map;
+}
+
+/**
+ * Extends the stored history from the source. The first run downloads everything
+ * (about 60 monthly files); after that only the current month's file is fetched.
+ * The last week is replaced each time so late corrections from the source are picked
+ * up. If the source is down, nothing is lost: analysis runs on what is stored.
+ */
+export async function syncHistory(hist: Hist): Promise<{ backfilled: boolean; fetched: number; to: string }> {
 	const manifest = await get<{ availableMonths: string[] }>('ltp/manifest.json');
-	const list = [...manifest.availableMonths].sort().slice(-months);
-	const files = await pool(list, 6, (m) => get<MonthFile>(`ltp/monthly/${m}.json`));
-	const map = new Map<string, Series>();
+	const months = [...manifest.availableMonths].sort();
+	const backfill = hist.size === 0;
+	let last = '';
+	for (const s of hist.values()) if (s.dates.length && s.dates.at(-1)! > last) last = s.dates.at(-1)!;
+	const cutoff = last ? new Date(new Date(last).getTime() - 7 * 864e5).toISOString().slice(0, 10) : '';
+	const targets = backfill ? months.slice(-MONTHS) : months.filter((m) => m >= cutoff.slice(0, 7));
+	if (!targets.length) return { backfilled: false, fetched: 0, to: last };
+
+	const files = await pool(targets, 6, (m) => get<MonthFile>(`ltp/monthly/${m}.json`));
+	const changed = new Set<string>();
 	for (const file of files) {
 		const iL = file.columns.indexOf('ltp');
 		const iT = file.columns.indexOf('turnover');
 		for (const [symbol, points] of Object.entries(file.series)) {
-			let s = map.get(symbol);
-			if (!s) map.set(symbol, (s = { dates: [], close: [], turnover: [] }));
+			let s = hist.get(symbol);
+			if (!s) hist.set(symbol, (s = { dates: [], close: [], turnover: [] }));
+			if (cutoff && !changed.has(symbol)) {
+				// Drop the stored tail that the fresh file will replace.
+				let n = s.dates.length;
+				while (n > 0 && s.dates[n - 1] >= cutoff) n--;
+				if (n < s.dates.length) {
+					s.dates.length = s.close.length = s.turnover.length = n;
+				}
+			}
 			for (const p of [...points].sort((a, b) => a[0] - b[0])) {
 				const d = file.dates[p[0]];
 				if (!d || !(p[iL] > 0)) continue;
-				if (s.dates.length && d <= s.dates[s.dates.length - 1]) continue;
+				if (s.dates.length && d <= s.dates.at(-1)!) continue;
 				s.dates.push(d);
 				s.close.push(p[iL]);
-				s.turnover.push(iT >= 0 ? p[iT] || 0 : 0);
+				s.turnover.push(iT >= 0 ? Math.round(p[iT] || 0) : 0);
+				changed.add(symbol);
 			}
 		}
 	}
-	return map;
+	const stmts = [...changed].map((symbol) => {
+		const s = hist.get(symbol)!;
+		return {
+			sql: `INSERT INTO history (symbol, d, c, t, last) VALUES (?, ?, ?, ?, ?)
+			      ON CONFLICT(symbol) DO UPDATE SET d=excluded.d, c=excluded.c, t=excluded.t, last=excluded.last`,
+			args: [symbol, JSON.stringify(s.dates), JSON.stringify(s.close), JSON.stringify(s.turnover), s.dates.at(-1)!] as InValue[]
+		};
+	});
+	// Rows are large on a backfill, so write in small batches.
+	for (let i = 0; i < stmts.length; i += 20) await batch(stmts.slice(i, i + 20));
+	let to = '';
+	for (const s of hist.values()) if (s.dates.length && s.dates.at(-1)! > to) to = s.dates.at(-1)!;
+	return { backfilled: backfill, fetched: files.length, to };
 }
 
 interface Report {
@@ -143,6 +186,7 @@ export interface Evidence {
 	atClose: BacktestStats;
 	danger: BacktestStats;
 	normal: BacktestStats;
+	random: BacktestStats;
 	from: string;
 	to: string;
 }
@@ -179,7 +223,16 @@ export function computeSignals(): Promise<Meta> {
 	computing ??= (async () => {
 		const t0 = Date.now();
 		try {
-			const [seriesMap, funds, set] = await Promise.all([loadAllSeries(), loadAllFundamentals(), getSettings()]);
+			const seriesMap = await loadHistory();
+			try {
+				const r = await syncHistory(seriesMap);
+				if (r.fetched) await log('history', true, r.backfilled ? `Stored ${seriesMap.size} scrips back to ${MONTHS} months, to ${r.to}` : `Extended to ${r.to}`);
+			} catch (err) {
+				// Source unreachable: carry on with what is stored.
+				await log('history', false, `Source unavailable, using stored prices. ${(err as Error).message}`);
+				if (!seriesMap.size) throw err;
+			}
+			const [funds, set] = await Promise.all([loadAllFundamentals().catch(() => new Map<string, Fundamentals>()), getSettings()]);
 			const secs = await all<{ symbol: string; name: string; sector: string; instrument: string | null }>(
 				'SELECT symbol, name, sector, instrument FROM securities'
 			);
@@ -204,7 +257,7 @@ export function computeSignals(): Promise<Meta> {
 				if (pe && pe < 300) sectorPes.set(w.sec.sector, [...(sectorPes.get(w.sec.sector) ?? []), pe]);
 			}
 
-			const ev = { dip: [] as number[], atClose: [] as number[], danger: [] as number[], normal: [] as number[] };
+			const ev = { dip: [] as number[], atClose: [] as number[], danger: [] as number[], normal: [] as number[], random: [] as number[] };
 			const stmts: { sql: string; args: InValue[] }[] = [];
 			let ideas = 0;
 			for (const w of work) {
@@ -219,6 +272,7 @@ export function computeSignals(): Promise<Meta> {
 				ev.atClose.push(...bt.atClose);
 				ev.danger.push(...bt.danger);
 				ev.normal.push(...bt.normal);
+				ev.random.push(...bt.random);
 				const fl = flags(w.snap);
 				const data: SignalData = {
 					snap: w.snap,
@@ -252,7 +306,7 @@ export function computeSignals(): Promise<Meta> {
 				universe: work.length,
 				ideas,
 				mood: mood(work.map((w) => w.snap)),
-				evidence: { dip: stats(ev.dip), atClose: stats(ev.atClose), danger: stats(ev.danger), normal: stats(ev.normal), from: earliest, to: latest }
+				evidence: { dip: stats(ev.dip), atClose: stats(ev.atClose), danger: stats(ev.danger), normal: stats(ev.normal), random: stats(ev.random), from: earliest, to: latest }
 			};
 			await setKv('signals_meta', meta);
 			await log('signals', true, `${work.length} stocks analysed, ${ideas} buy ideas, in ${((Date.now() - t0) / 1000).toFixed(0)} s`);

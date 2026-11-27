@@ -8,6 +8,8 @@
 //   - buying on a dip with a limit ~1 ATR under the close instead of at the close;
 //   - avoiding very volatile or overextended stocks and ones still falling hard
 //     this week (they lagged the market over the next quarter).
+// Caveat: the filters did not beat a random liquid stock on average (0.3% vs 1.4% over 90
+// sessions); the dip entry only beat buying at the close on the same days. See the README.
 // Stops cut the worst losses roughly in half but lower the average return, so they
 // are presented as insurance. Fundamentals drive which stock; price drives when.
 //
@@ -418,17 +420,20 @@ export interface Backtest {
 	/** 3-month returns from days the stock was in the danger zone vs otherwise. */
 	danger: number[];
 	normal: number[];
+	/** Baseline: buy any liquid stock at the close on a regular schedule, hold 90 sessions. */
+	random: number[];
 }
 
 const HOLD = 90;
 
 /** Price-only replay of the entry rule on one stock (fundamentals have no history). */
 export function backtest(s: Series, ind: Indicators, start = 260): Backtest {
-	const out: Backtest = { dip: [], atClose: [], danger: [], normal: [] };
+	const out: Backtest = { dip: [], atClose: [], danger: [], normal: [], random: [] };
 	const c = ind.close;
 	for (let k = start; k + 63 < c.length; k += 10) {
 		const snap = snapshot(ind, k);
 		if (snap.turnover20 >= MIN_TURNOVER) (flags(snap).danger ? out.danger : out.normal).push(c[k + 63] / c[k] - 1);
+		if (snap.turnover20 >= MIN_TURNOVER && k + HOLD < c.length) out.random.push(netReturn(c[k + HOLD] / c[k] - 1));
 	}
 	let i = start;
 	while (i < c.length - 20) {

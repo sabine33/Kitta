@@ -250,10 +250,11 @@ export async function transactions(s: Session): Promise<TxRow[]> {
 			out.push({
 				symbol: String(r.script ?? '').toUpperCase(),
 				date,
-				description: String(r.historyDescription ?? ''),
-				credit: num(r.creditQuantity),
-				debit: num(r.debitQuantity),
-				balance: num(r.balanceAfterTransaction)
+				// CDSC's field names: creditQty/debitQty are strings ("20.0" or "-").
+				description: String(r.historyDesc ?? r.historyDescription ?? '').replace(/\s+/g, ' ').trim(),
+				credit: num(r.creditQty ?? r.creditQuantity),
+				debit: num(r.debitQty ?? r.debitQuantity),
+				balance: num(r.balAfterTrans ?? r.balanceAfterTransaction)
 			});
 		}
 		const total = num(data?.totalItems);

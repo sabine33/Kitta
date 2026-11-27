@@ -106,6 +106,8 @@ export function syncMeroShare(override?: Credentials): Promise<{ holdings: numbe
 					});
 				}
 			}
+			// MeroShare returns the full history each time, so replace rather than accumulate.
+			if (txs.length) stmts.push({ sql: 'DELETE FROM transactions', args: [] });
 			for (const t of txs) {
 				const id = createHash('sha1')
 					.update([t.symbol, t.date, t.description, t.credit, t.debit, t.balance].join('|'))

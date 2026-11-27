@@ -68,6 +68,15 @@ const SCHEMA = [
 		series TEXT NOT NULL,
 		updated_at TEXT NOT NULL
 	)`,
+	// Full daily price history per scrip, stored once and extended each evening.
+	// d/c/t are JSON arrays of dates, raw closes and turnover (rupees).
+	`CREATE TABLE IF NOT EXISTS history (
+		symbol TEXT PRIMARY KEY,
+		d TEXT NOT NULL,
+		c TEXT NOT NULL,
+		t TEXT NOT NULL,
+		last TEXT NOT NULL
+	)`,
 	`CREATE TABLE IF NOT EXISTS watchlist (symbol TEXT PRIMARY KEY, added_at TEXT NOT NULL)`,
 	`CREATE TABLE IF NOT EXISTS sync_log (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,

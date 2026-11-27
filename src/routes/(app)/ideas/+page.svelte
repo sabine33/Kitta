@@ -41,9 +41,10 @@
 			<summary>How Kitta picks</summary>
 			<div class="method">
 				<p><strong>Which stock:</strong> profitable companies that are cheap for their sector (P/E, price to book), with growing earnings, enough daily turnover to trade, and calm prices. Fundamentals have no point-in-time history, so this part is not backtested.</p>
-				<p><strong>When to buy:</strong> a limit order about one day’s average move under the last close. On {m.universe} NEPSE stocks from {m.evidence.from.slice(0, 4)} to {m.evidence.to.slice(0, 4)}, after fees and CGT, that entry averaged {p1(m.evidence.dip.avgReturn)} over 90 sessions against {p1(m.evidence.atClose.avgReturn)} for buying at the close on the same days ({m.evidence.dip.trades} trades).</p>
-				<p><strong>What to avoid:</strong> stocks that are volatile, far above their long-term average or up a lot in three months. Those returned {p1(m.evidence.danger.avgReturn)} over the next three months against {p1(m.evidence.normal.avgReturn)} for the rest, with worse drops ({p1(m.evidence.danger.worst)} vs {p1(m.evidence.normal.worst)} in the worst 5%).</p>
-				<p><strong>Stops are insurance.</strong> They cap the rare big loss but lower the average return slightly. Momentum, breakout and buy-the-pullback rules lost money on NEPSE in testing, so Kitta does not use them.</p>
+				<p><strong>When to buy:</strong> a limit order about one day’s average move under the last close. Replayed on {m.universe} NEPSE stocks from {m.evidence.from.slice(0, 4)} to {m.evidence.to.slice(0, 4)}, after fees and CGT, over 90 sessions: that entry averaged {p1(m.evidence.dip.avgReturn)} ({m.evidence.dip.trades} trades) against {p1(m.evidence.atClose.avgReturn)} for buying the same stocks at the close on the same days. It gets you a better price.</p>
+				<p><strong>How much to trust it:</strong> picking any liquid stock at random averaged {p1(m.evidence.random.avgReturn)} over the same horizon, so the filters have <em>not</em> beaten random picking in this test. Treat ideas as a shortlist to check yourself, not a promise. Value and earnings checks can’t be backtested here, because no point-in-time financials exist.</p>
+				<p><strong>What to avoid:</strong> stocks that are volatile, far above their long-term average or up a lot in three months. Those returned {p1(m.evidence.danger.avgReturn)} over the next three months against {p1(m.evidence.normal.avgReturn)} for the rest, with worse drops ({p1(m.evidence.danger.worst)} vs {p1(m.evidence.normal.worst)} in the worst 5%). This is the most consistent result.</p>
+				<p><strong>Stops are insurance.</strong> They cap the rare big loss but lower the average return. Momentum, breakout and buy-the-pullback rules lost money on NEPSE in testing, so Kitta does not use them.</p>
 				<p class="muted">Past results don’t guarantee future returns. This is a tool for your own decisions, not investment advice.</p>
 			</div>
 		</details>
@@ -71,7 +72,7 @@
 		<button class="btn quiet more" onclick={() => (showAll = true)}>Show all {list.length}</button>
 	{/if}
 
-	<p class="status muted">Analysed {ago(m.computedAt)}, prices to {m.asOf}. Recomputed every evening after the close.</p>
+	<p class="status muted">Analysed {ago(m.computedAt)} from stored prices up to {m.asOf}. Each evening only the newest days are added.</p>
 {/if}
 
 <style>
