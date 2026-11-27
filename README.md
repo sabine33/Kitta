@@ -1,0 +1,76 @@
+# Kitta
+
+A personal NEPSE portfolio manager. Connect MeroShare once and Kitta keeps your holdings, WACC, purchase lots and demat history in sync, prices them every 10 minutes during market hours, and shows what you'd actually take home after commission, SEBON fee, DP charge and capital gains tax.
+
+One SvelteKit app, one container, one database (Turso).
+
+## What's in Phase 1
+
+- **Overview:** portfolio value, today's change, net return if you sold everything, an allocation strip (one segment per holding, coloured by gain or loss), biggest movers, best and worst returns.
+- **Holdings:** filter by in profit / in loss, sort by value, return or today's move.
+- **Stock detail:** price chart (1M–2Y) with your WACC line, break-even price after fees, a line-by-line "sell everything today" breakdown, days until the lower long-term tax rate, latest EPS / P/E / book value, purchase lots and demat history.
+- **Activity:** every demat credit and debit, grouped by month.
+- **Account:** connect MeroShare, sync now, refresh prices, sync log, disconnect.
+
+## Data sources
+
+| Data | Source | Refresh |
+| --- | --- | --- |
+| Holdings, WACC, purchase lots, demat history | MeroShare (`webbackend.cdsc.com.np`, read-only endpoints) | Every evening after 15:45 NPT, or **Sync now** |
+| Live prices for all scrips | [YONEPSE](https://github.com/Shubhamnpk/yonepse) `nepse_data.json` | Every 10 min, 10:55–15:20 NPT, Sun–Fri |
+| Daily price history (24 months backfill) | YONEPSE `ltp/monthly/*.json` | Daily |
+| Sectors, fundamentals | YONEPSE `other/securities.json`, `company/financials.json` | Daily |
+
+YONEPSE is read from `raw.githubusercontent.com` because its GitHub Pages mirror lags. Set `YONEPSE_BASE` to point somewhere else if that ever changes. Every source here is unofficial and can break without notice.
+
+Fee and tax rates live in `src/lib/fees.ts` (commission slabs 0.36%–0.24%, min Rs 10; SEBON 0.015%; DP Rs 25; CGT 3.75% held > 365 days, 5% otherwise, effective 22 Sep 2026). Update that file when SEBON or the budget changes them; `npm test` checks the maths.
+
+## Environment
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `TURSO_DATABASE_URL` | yes | `libsql://nepse-sabine33.aws-ap-south-1.turso.io` |
+| `TURSO_AUTH_TOKEN` | yes | A **database** token (not your platform API token): `turso db tokens create nepse` |
+| `APP_PASSWORD` | yes | What you type to open the app |
+| `APP_SECRET` | yes | 24+ random characters: `openssl rand -base64 48`. Encrypts the stored MeroShare password and signs sessions. Changing it means reconnecting MeroShare. |
+| `ORIGIN` | yes behind a proxy | Your public URL, e.g. `https://kitta.example.com`. Form posts fail CSRF checks without it. |
+| `CRON_KEY` | no | Enables `GET /api/cron?key=…&job=quotes\|daily\|meroshare` for an external scheduler |
+| `DISABLE_SCHEDULER` | no | `1` turns off the built-in 10-minute loop |
+| `YONEPSE_BASE` | no | Override the market data base URL |
+
+Tables are created automatically on first boot.
+
+## Deploy on Dokploy
+
+1. Push this repo to GitHub (`main`).
+2. In Dokploy: **Create Application**, choose **GitHub** as the source, pick the repo and the `main` branch.
+3. **Build type:** Dockerfile (path `Dockerfile`).
+4. **Environment:** paste the variables above.
+5. **Domains:** add your domain, container port `3000`, HTTPS on. Set `ORIGIN` to that URL.
+6. Deploy. Turn on **Autodeploy** so every push to `main` redeploys.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs type checks, tests, a production build and a Docker build on every push and PR. If you'd rather have Actions trigger the deploy only after checks pass, turn off Dokploy's autodeploy, copy the app's **Deploy webhook URL** from Dokploy, and save it as the repo secret `DOKPLOY_DEPLOY_URL`.
+
+Run only one replica: the scheduler lives inside the app process.
+
+## Local development
+
+```sh
+cp .env.example .env   # fill in values; leave TURSO_* empty to use a local SQLite file
+npm install
+npm run dev
+```
+
+`npm run check` (types), `npm test` (fee engine), `npm run build`.
+
+## Security notes
+
+- Your MeroShare password is stored AES-256-GCM encrypted in your Turso database, keyed from `APP_SECRET`. It's only stored after MeroShare accepts it, and **Disconnect** deletes it along with all synced data.
+- Kitta only calls MeroShare's read endpoints. It never applies for issues, transfers shares or changes settings.
+- This is built for one person. Don't open it to other users: storing other people's MeroShare credentials is a liability, and commercial use of NEPSE data needs a licence.
+
+## Known gaps (next phases)
+
+- Price history isn't adjusted for bonus or rights issues, so the chart shows a drop on book-close days.
+- Realised P&L needs sell prices, which MeroShare doesn't expose. Phase 2 can add manual sell entries or a TMS import.
+- Sell/hold/add signals and alerts (Phase 3).
