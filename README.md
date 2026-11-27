@@ -42,13 +42,15 @@ Tables are created automatically on first boot.
 
 ## Deploy on Dokploy
 
-1. In Dokploy: **Create Application**, source **GitHub**, repo `sabine33/kitta`, branch `main`.
-2. **Build type: Railpack.** It detects Node 22 from `package.json`, runs `npm ci` and `npm run build`, and starts with `npm start`. No config needed. (The included `Dockerfile` is a fallback if you'd rather pin the build yourself: pick build type **Dockerfile** instead.)
-3. **Environment:** paste the variables above.
-4. **Domains:** add your domain, container port `3000`, HTTPS on. Set `ORIGIN` to that URL and `PORT=3000`.
-5. Deploy, then turn on **Autodeploy** so every push to `main` ships.
+GitHub Actions builds the Docker image and pushes it to `ghcr.io/sabine33/kitta:latest`. Dokploy only pulls it, so your server never compiles anything.
 
-GitHub Actions (`.github/workflows/ci.yml`) type-checks, tests and builds every push and PR in about a minute. If you want broken builds to never reach production, turn off Dokploy's Autodeploy and save the app's deploy webhook URL as the repo secret `DOKPLOY_DEPLOY_URL`; Actions then deploys only after the checks pass.
+1. In Dokploy: **Create Application**, source **Docker**, image `ghcr.io/sabine33/kitta:latest`. If the package is private, add a registry login (GitHub username + a token with `read:packages`); or make the package public in GitHub (Packages > kitta > Package settings).
+2. **Environment:** paste the variables above (`ORIGIN` is the bare `https://your-domain`, no path).
+3. **Domains:** add your domain, container port `3000`, HTTPS on.
+4. Turn **Autodeploy off**. Copy the app's webhook URL (Deployments tab) into the GitHub repo secret `DOKPLOY_DEPLOY_URL`.
+5. Push to `main`. Actions checks, builds and pushes the image in parallel, then calls the webhook once both pass; Dokploy pulls `latest` and restarts.
+
+The image is built for amd64 and arm64, so it runs on either server type.
 
 Run only one replica: the scheduler lives inside the app process.
 

@@ -23,10 +23,49 @@ jobs:
       - run: npm test
       - run: npm run build
 
-      # Optional: deploy only after checks pass. Set the repo secret DOKPLOY_DEPLOY_URL
-      # (Dokploy > app > Deployments > Webhook URL) and turn off Dokploy's Autodeploy.
-      - name: Trigger Dokploy deploy
-        if: github.event_name == 'push' && env.DOKPLOY_DEPLOY_URL != ''
-        env:
+  # Builds the Docker image on GitHub's runners (in parallel with `check`) and
+  # pushes it to GHCR. Dokploy only pulls it, so deploys take seconds on your server.
+  image:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest
+            type=sha,format=short
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Runs only when both pass. Needs the repo secret DOKPLOY_DEPLOY_URL
+  # (Dokploy > app > Deployments > Webhook URL). Turn Dokploy's Autodeploy off.
+  deploy:
+    needs: [check, image]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
           DOKPLOY_DEPLOY_URL: ${{ secrets.DOKPLOY_DEPLOY_URL }}
-        run: curl -fsS -X POST "$DOKPLOY_DEPLOY_URL"
+        run: |
+          if [ -z "$DOKPLOY_DEPLOY_URL" ]; then echo "DOKPLOY_DEPLOY_URL not set, skipping"; exit 0; fi
+          curl -fsS -X POST "$DOKPLOY_DEPLOY_URL"
