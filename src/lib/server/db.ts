@@ -58,6 +58,17 @@ const SCHEMA = [
 		PRIMARY KEY (symbol, date)
 	)`,
 	`CREATE TABLE IF NOT EXISTS fundamentals (symbol TEXT PRIMARY KEY, eps REAL, pe REAL, bvps REAL, period TEXT)`,
+	`CREATE TABLE IF NOT EXISTS signals (
+		symbol TEXT PRIMARY KEY,
+		name TEXT,
+		sector TEXT,
+		score INTEGER NOT NULL,
+		kind TEXT,
+		data TEXT NOT NULL,
+		series TEXT NOT NULL,
+		updated_at TEXT NOT NULL
+	)`,
+	`CREATE TABLE IF NOT EXISTS watchlist (symbol TEXT PRIMARY KEY, added_at TEXT NOT NULL)`,
 	`CREATE TABLE IF NOT EXISTS sync_log (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		kind TEXT NOT NULL,

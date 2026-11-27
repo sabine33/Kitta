@@ -1,6 +1,8 @@
 // In-process scheduler. One container, no external cron needed.
 import { all, getKv } from './db.ts';
 import { dailyJob, syncQuotes } from './sync.ts';
+import { computeSignals, signalsStale } from './market.ts';
+import { pushAlerts } from './alerts.ts';
 import { env } from './env.ts';
 import { inTradingWindow, npt } from './time.ts';
 
@@ -10,10 +12,14 @@ async function tick() {
 	try {
 		const t = npt();
 		const noQuotes = !(await all('SELECT 1 FROM quotes LIMIT 1')).length;
-		if (noQuotes || inTradingWindow()) await syncQuotes();
+		if (noQuotes || inTradingWindow()) {
+			await syncQuotes();
+			await pushAlerts().catch((err) => console.error('[alerts]', (err as Error).message));
+		}
 		// Once a day after the close (15:45 NPT), or right away on a fresh install.
 		const done = await getKv<string>('daily_done');
 		if ((t.minutes >= 15 * 60 + 45 && done !== t.date) || !done) await dailyJob();
+		else if (await signalsStale()) await computeSignals();
 	} catch (err) {
 		console.error('[scheduler]', (err as Error).message);
 	}

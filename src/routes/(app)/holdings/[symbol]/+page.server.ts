@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import { all, one } from '#lib/server/db.ts';
 import { getPortfolio } from '#lib/server/portfolio.ts';
 import { estimateSell } from '#lib/fees.ts';
+import { getIdea, getPlans } from '#lib/server/market.ts';
 
 export async function load({ params }) {
 	const symbol = params.symbol.toUpperCase();
@@ -9,7 +10,7 @@ export async function load({ params }) {
 	const h = portfolio.holdings.find((x) => x.symbol === symbol);
 	if (!h) error(404, `${symbol} isn't in your portfolio.`);
 
-	const [points, lots, txs, fundamentals, quote] = await Promise.all([
+	const [points, lots, txs, fundamentals, quote, idea, plans] = await Promise.all([
 		all<{ date: string; close: number }>(
 			'SELECT date, close FROM prices_daily WHERE symbol = ? ORDER BY date',
 			[symbol]
@@ -29,7 +30,9 @@ export async function load({ params }) {
 		one<{ high: number | null; low: number | null; as_of: string | null }>(
 			'SELECT high, low, as_of FROM quotes WHERE symbol = ?',
 			[symbol]
-		)
+		),
+		getIdea(symbol),
+		getPlans([h], portfolio.value)
 	]);
 
 	const sell = estimateSell(
@@ -42,7 +45,10 @@ export async function load({ params }) {
 	return {
 		h,
 		sell,
-		points: points.map((p) => ({ date: p.date, close: Number(p.close) })),
+		// Prefer the bonus/right-adjusted series from the signals job.
+		points: idea?.points.length ? idea.points : points.map((p) => ({ date: p.date, close: Number(p.close) })),
+		plan: plans.get(symbol) ?? null,
+		score: idea?.idea.score ?? null,
 		lots,
 		txs,
 		fundamentals: fundamentals ?? null,

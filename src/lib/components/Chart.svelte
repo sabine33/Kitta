@@ -1,11 +1,20 @@
 <script lang="ts">
 	import { rs2, longDate } from '../format.ts';
 
+	type Level = { value: number; label: string; tone: 'up' | 'down' | 'blue' };
 	let {
 		points,
 		wacc = null,
-		breakEven = null
-	}: { points: { date: string; close: number }[]; wacc?: number | null; breakEven?: number | null } = $props();
+		breakEven = null,
+		levels = [],
+		zone = null
+	}: {
+		points: { date: string; close: number }[];
+		wacc?: number | null;
+		breakEven?: number | null;
+		levels?: Level[];
+		zone?: { low: number; high: number } | null;
+	} = $props();
 
 	const ranges = [
 		{ key: '1M', days: 31 },
@@ -31,6 +40,8 @@
 	const scale = $derived.by(() => {
 		const vals = series.map((p) => p.close);
 		if (wacc) vals.push(wacc);
+		for (const l of levels) vals.push(l.value);
+		if (zone) vals.push(zone.low, zone.high);
 		const min = Math.min(...vals);
 		const max = Math.max(...vals);
 		const pad = (max - min) * 0.08 || 1;
@@ -69,6 +80,12 @@
 			onpointerdown={move}
 			onpointerleave={() => (hover = null)}
 		>
+			{#if zone}
+				<rect x={P} width={W - 2 * P} y={y(zone.high)} height={Math.max(1, y(zone.low) - y(zone.high))} class="zone" />
+			{/if}
+			{#each levels as l}
+				<line x1={P} x2={W - P} y1={y(l.value)} y2={y(l.value)} class="level {l.tone}" />
+			{/each}
 			{#if wacc}
 				<line x1={P} x2={W - P} y1={y(wacc)} y2={y(wacc)} class="wacc" />
 			{/if}
@@ -78,6 +95,12 @@
 				<circle cx={x(hover)} cy={y(series[hover].close)} r="4" class="dot" class:down={!rising} />
 			{/if}
 		</svg>
+		{#if levels.length || zone}
+			<ul class="keys">
+				{#if zone}<li><span class="key zone-key"></span>Buy zone {rs2(zone.low)}–{rs2(zone.high)}</li>{/if}
+				{#each levels as l}<li><span class="key {l.tone}"></span>{l.label} {rs2(l.value)}</li>{/each}
+			</ul>
+		{/if}
 		{#if wacc}
 			<p class="legend muted">
 				<span class="swatch"></span> Your cost {rs2(wacc)}{#if breakEven}, break-even after fees {rs2(breakEven)}{/if}
@@ -130,6 +153,59 @@
 		stroke-width: 1;
 		stroke-dasharray: 4 4;
 		vector-effect: non-scaling-stroke;
+	}
+	.zone {
+		fill: var(--blue-soft);
+		opacity: 0.8;
+	}
+	.level {
+		stroke-width: 1;
+		stroke-dasharray: 2 3;
+		vector-effect: non-scaling-stroke;
+	}
+	.level.up {
+		stroke: var(--up);
+	}
+	.level.down {
+		stroke: var(--down);
+	}
+	.level.blue {
+		stroke: var(--blue);
+	}
+	.keys {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 14px;
+		margin: 0;
+		padding: 6px var(--pad) 0;
+		list-style: none;
+		font-size: var(--t-xs);
+		color: var(--slate);
+	}
+	.keys li {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.key {
+		width: 14px;
+		border-top: 1.5px dashed currentColor;
+	}
+	.key.up {
+		color: var(--up);
+	}
+	.key.down {
+		color: var(--down);
+	}
+	.key.blue {
+		color: var(--blue);
+	}
+	.zone-key {
+		height: 8px;
+		border: 0;
+		border-radius: 2px;
+		background: var(--blue-soft);
+		box-shadow: inset 0 0 0 1px var(--blue);
 	}
 	.cursor {
 		stroke: var(--line);

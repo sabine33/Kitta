@@ -2,7 +2,8 @@
 	import Strip from '#lib/components/Strip.svelte';
 	import HoldingRow from '#lib/components/HoldingRow.svelte';
 	import ConnectPrompt from '#lib/components/ConnectPrompt.svelte';
-	import { ago, pct, rs, signed, tone } from '#lib/format.ts';
+	import { ago, pct, rs, rs2, signed, tone } from '#lib/format.ts';
+	import { ACTION_LABEL } from '#lib/analysis.ts';
 
 	let { data } = $props();
 	const p = $derived(data.portfolio);
@@ -54,6 +55,25 @@
 			{#if p.missingCost}<a href="/holdings"><span class="dot faint-bg"></span>{p.missingCost} without cost</a>{/if}
 		</p>
 	</section>
+
+	{#if data.todo.length || data.zone.length}
+		<section class="sheet list todo">
+			<h2>Do today</h2>
+			{#each data.todo as t (t.symbol)}
+				<a class="row" href="/holdings/{t.symbol}">
+					<span class="tag {t.action}">{ACTION_LABEL[t.action]}</span>
+					<span class="what"><strong>{t.symbol}</strong><span class="muted">{t.headline}</span></span>
+				</a>
+			{/each}
+			{#each data.zone as z (z.symbol)}
+				<a class="row" href="/ideas/{z.symbol}">
+					<span class="tag {z.zone === 'in' ? 'in' : 'blue'}">{z.zone === 'in' ? 'Buy zone' : 'Watching'}</span>
+					<span class="what"><strong>{z.symbol}</strong><span class="muted">Limit {rs2(z.low)}–{rs2(z.high)}, score {z.score}</span></span>
+				</a>
+			{/each}
+			<a class="more" href="/ideas">See all buy ideas</a>
+		</section>
+	{/if}
 
 	<section class="sheet list">
 		<h2>Moved most today</h2>
@@ -171,6 +191,38 @@
 	}
 	.list :global(.row + .row) {
 		border-top: 1px solid var(--line);
+	}
+	.todo .row {
+		display: grid;
+		grid-template-columns: 104px 1fr;
+		align-items: center;
+		gap: 12px;
+		min-height: 60px;
+		padding: 10px var(--pad);
+	}
+	.todo .row:active {
+		background: var(--mist);
+	}
+	.todo .tag {
+		justify-self: start;
+	}
+	.what {
+		display: grid;
+		gap: 1px;
+		min-width: 0;
+	}
+	.what .muted {
+		font-size: var(--t-sm);
+	}
+	.more {
+		display: flex;
+		align-items: center;
+		min-height: 48px;
+		padding: 0 var(--pad);
+		border-top: 1px solid var(--line);
+		font-size: var(--t-sm);
+		font-weight: 650;
+		color: var(--blue);
 	}
 	.pad {
 		padding: 8px 0 20px;

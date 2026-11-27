@@ -2,6 +2,7 @@ import { all, batch, delKv, getKv, log, run, setKv } from './db.ts';
 import { decrypt, encrypt } from './crypto.ts';
 import * as ms from './meroshare.ts';
 import { refreshFundamentals, refreshHistory, refreshQuotes, refreshSecurities } from './feed.ts';
+import { computeSignals } from './market.ts';
 import { npt } from './time.ts';
 import { createHash } from 'node:crypto';
 import type { InValue } from '@libsql/client';
@@ -166,5 +167,6 @@ export async function dailyJob(): Promise<void> {
 		}
 	});
 	if (await getKv('ms_credentials')) await syncMeroShare().catch(() => undefined);
+	await computeSignals().catch((err) => console.error('[signals]', (err as Error).message));
 	await setKv('daily_done', today);
 }

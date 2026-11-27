@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Chart from '#lib/components/Chart.svelte';
+	import PlanCard from '#lib/components/PlanCard.svelte';
 	import { longDate, movement, pct, qty, rs, rs2, signed, tone } from '#lib/format.ts';
 	import { FEES } from '#lib/fees.ts';
 
@@ -28,8 +29,31 @@
 </header>
 
 <section class="sheet chart-sheet">
-	<Chart points={data.points} wacc={h.wacc} breakEven={h.breakEven} />
+	<Chart
+		points={data.points}
+		wacc={h.wacc}
+		breakEven={h.breakEven}
+		levels={data.plan
+			? [
+					{ value: data.plan.stop, label: 'Stop', tone: 'down' },
+					{ value: data.plan.target, label: data.plan.action === 'sell-on-bounce' ? 'Sell at' : 'Review at', tone: 'up' }
+				]
+			: []}
+	/>
 </section>
+
+{#if data.plan}
+	<section class="sheet block">
+		<h2>What to do</h2>
+		<PlanCard plan={data.plan} />
+		<a class="link" href="/ideas/{h.symbol}">Full analysis{data.score !== null ? `, score ${data.score}/100` : ''}</a>
+	</section>
+{:else}
+	<section class="sheet block">
+		<h2>What to do</h2>
+		<p class="hint muted">Kitta plans equities only. Mutual funds, debentures and stocks with no recent trades don’t get one.</p>
+	</section>
+{/if}
 
 <section class="sheet block">
 	<h2>Your position</h2>
@@ -279,5 +303,14 @@
 	}
 	.right {
 		text-align: right;
+	}
+	.link {
+		display: inline-flex;
+		min-height: 40px;
+		align-items: center;
+		margin-top: 8px;
+		font-size: var(--t-sm);
+		font-weight: 650;
+		color: var(--blue);
 	}
 </style>

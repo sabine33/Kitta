@@ -13,7 +13,7 @@
 		};
 	};
 
-	const kinds: Record<string, string> = { meroshare: 'MeroShare', quotes: 'Prices', daily: 'Daily update' };
+	const kinds: Record<string, string> = { meroshare: 'MeroShare', quotes: 'Prices', daily: 'Daily update', signals: 'Analysis' };
 </script>
 
 <svelte:head><title>Account</title></svelte:head>
@@ -67,6 +67,50 @@
 	</section>
 {/if}
 
+<section class="sheet block">
+	<h2>Trading rules</h2>
+	<p class="muted small">Kitta sizes every buy idea and sets stops from these.</p>
+	<form class="connect" method="POST" action="?/settings" use:enhance={submit('settings')}>
+		<div class="two">
+			<div class="field">
+				<label for="risk">Risk per trade, %</label>
+				<input id="risk" name="riskPct" type="number" inputmode="decimal" min="0.25" max="5" step="0.25" value={data.settings.riskPct} />
+				<small>Loss if a stop is hit, as a share of capital</small>
+			</div>
+			<div class="field">
+				<label for="max">Max in one stock, %</label>
+				<input id="max" name="maxPositionPct" type="number" inputmode="decimal" min="5" max="50" step="1" value={data.settings.maxPositionPct} />
+				<small>Caps any single position</small>
+			</div>
+			<div class="field">
+				<label for="stop">Protective stop, %</label>
+				<input id="stop" name="stopPct" type="number" inputmode="decimal" min="5" max="20" step="1" value={data.settings.stopPct} />
+				<small>Widened for volatile stocks</small>
+			</div>
+			<div class="field">
+				<label for="cash">Cash to invest, Rs</label>
+				<input id="cash" name="cash" type="number" inputmode="numeric" min="0" step="1000" value={data.settings.cash || ''} placeholder="0" />
+				<small>Added to capital; caps buy sizes</small>
+			</div>
+		</div>
+		<div class="field">
+			<label for="ntfy">Phone alerts topic</label>
+			<input id="ntfy" name="ntfyTopic" autocomplete="off" spellcheck="false" placeholder="e.g. kitta-sabin-7f3k" value={data.settings.ntfyTopic} />
+			<small>Install the free ntfy app, subscribe to a hard-to-guess topic name, and enter the same name here. Alerts: stop hit, target reached, watched stock in its buy zone.</small>
+		</div>
+		<div class="actions">
+			<button class="btn" disabled={!!busy}>{busy === 'settings' ? 'Saving…' : 'Save rules'}</button>
+			{#if data.settings.ntfyTopic}
+				<button class="btn quiet" formaction="?/testAlert" disabled={!!busy}>Send test alert</button>
+			{/if}
+		</div>
+	</form>
+	<form method="POST" action="?/analyse" use:enhance={submit('analyse')} class="analyse">
+		<button class="btn quiet" disabled={!!busy}>{busy === 'analyse' ? 'Analysing all stocks…' : 'Re-run analysis now'}</button>
+		<p class="muted small">Runs every evening on its own. Re-run after changing the stop.</p>
+	</form>
+</section>
+
 {#if data.log.length}
 	<section class="sheet block">
 		<h2>Recent updates</h2>
@@ -94,6 +138,19 @@
 </section>
 
 <style>
+	.two {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 14px 12px;
+	}
+	.analyse {
+		display: grid;
+		gap: 6px;
+		margin-top: 18px;
+		padding-top: 18px;
+		border-top: 1px solid var(--line);
+		justify-items: start;
+	}
 	header {
 		padding: 12px 8px 16px;
 	}

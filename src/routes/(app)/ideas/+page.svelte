@@ -1,0 +1,185 @@
+<script lang="ts">
+	import IdeaRow from '#lib/components/IdeaRow.svelte';
+	import { ago } from '#lib/format.ts';
+
+	let { data } = $props();
+	let view = $state<'buy' | 'wait' | 'all'>('buy');
+	let query = $state('');
+	let showAll = $state(false);
+
+	const buy = $derived(data.rows.filter((r) => r.data.setup));
+	const wait = $derived(data.rows.filter((r) => r.data.blocked));
+	const list = $derived.by(() => {
+		if (view === 'buy') return buy;
+		if (view === 'wait') return wait;
+		const q = query.trim().toUpperCase();
+		return q ? data.rows.filter((r) => r.symbol.includes(q) || r.name.toUpperCase().includes(q)) : data.rows;
+	});
+	const shown = $derived(showAll || query ? list : list.slice(0, 25));
+	const m = $derived(data.meta);
+	const p1 = (x: number) => (x * 100).toFixed(1) + '%';
+	const moodText = { strong: 'Strong market', mixed: 'Mixed market', weak: 'Weak market' } as const;
+</script>
+
+<svelte:head><title>Ideas</title></svelte:head>
+
+<header>
+	<h1>Ideas</h1>
+</header>
+
+{#if !m}
+	<section class="sheet block">
+		<h2>Analysing the market</h2>
+		<p class="muted">Kitta is downloading five years of prices for every listed stock. This takes under a minute on first run. Refresh shortly.</p>
+	</section>
+{:else}
+	<section class="sheet block mood">
+		<p class="mood-line"><strong>{moodText[m.mood.level]}.</strong> {Math.round(m.mood.breadth50 * 100)}% of stocks are above their 50-day average and {Math.round(m.mood.breadth200 * 100)}% above their 200-day.</p>
+		{#if m.mood.sizeFactor < 1}<p class="muted small">Suggested buy sizes are cut to {Math.round(m.mood.sizeFactor * 100)}% until more of the market turns up.</p>{/if}
+		<div class="breadth" aria-hidden="true"><span style:width="{m.mood.breadth50 * 100}%"></span></div>
+		<details>
+			<summary>How Kitta picks</summary>
+			<div class="method">
+				<p><strong>Which stock:</strong> profitable companies that are cheap for their sector (P/E, price to book), with growing earnings, enough daily turnover to trade, and calm prices. Fundamentals have no point-in-time history, so this part is not backtested.</p>
+				<p><strong>When to buy:</strong> a limit order about one day’s average move under the last close. On {m.universe} NEPSE stocks from {m.evidence.from.slice(0, 4)} to {m.evidence.to.slice(0, 4)}, after fees and CGT, that entry averaged {p1(m.evidence.dip.avgReturn)} over 90 sessions against {p1(m.evidence.atClose.avgReturn)} for buying at the close on the same days ({m.evidence.dip.trades} trades).</p>
+				<p><strong>What to avoid:</strong> stocks that are volatile, far above their long-term average or up a lot in three months. Those returned {p1(m.evidence.danger.avgReturn)} over the next three months against {p1(m.evidence.normal.avgReturn)} for the rest, with worse drops ({p1(m.evidence.danger.worst)} vs {p1(m.evidence.normal.worst)} in the worst 5%).</p>
+				<p><strong>Stops are insurance.</strong> They cap the rare big loss but lower the average return slightly. Momentum, breakout and buy-the-pullback rules lost money on NEPSE in testing, so Kitta does not use them.</p>
+				<p class="muted">Past results don’t guarantee future returns. This is a tool for your own decisions, not investment advice.</p>
+			</div>
+		</details>
+	</section>
+
+	<div class="segmented" role="tablist" aria-label="Filter ideas">
+		<button role="tab" aria-selected={view === 'buy'} onclick={() => (view = 'buy')}>Buy now <span>{buy.length}</span></button>
+		<button role="tab" aria-selected={view === 'wait'} onclick={() => (view = 'wait')}>Wait <span>{wait.length}</span></button>
+		<button role="tab" aria-selected={view === 'all'} onclick={() => (view = 'all')}>All stocks</button>
+	</div>
+
+	{#if view === 'all'}
+		<div class="field search">
+			<label class="sr-only" for="q">Search stocks</label>
+			<input id="q" type="search" placeholder="Search symbol or company" bind:value={query} autocomplete="off" />
+		</div>
+	{:else if view === 'wait'}
+		<p class="explain muted">Good scores, but something about the price says hold off for now.</p>
+	{/if}
+
+	<section class="sheet list">
+		{#each shown as i (i.symbol)}<IdeaRow {i} />{:else}<p class="empty muted">Nothing here today.</p>{/each}
+	</section>
+	{#if list.length > shown.length}
+		<button class="btn quiet more" onclick={() => (showAll = true)}>Show all {list.length}</button>
+	{/if}
+
+	<p class="status muted">Analysed {ago(m.computedAt)}, prices to {m.asOf}. Recomputed every evening after the close.</p>
+{/if}
+
+<style>
+	header {
+		padding: 12px 8px 16px;
+	}
+	h1 {
+		font-size: var(--t-hero);
+		font-stretch: 66%;
+		font-weight: 800;
+		line-height: 1;
+	}
+	.block {
+		padding: 18px var(--pad);
+		margin-bottom: 12px;
+	}
+	h2 {
+		font-size: var(--t-md);
+		font-weight: 700;
+		margin-bottom: 8px;
+	}
+	.mood-line {
+		font-size: var(--t-sm);
+	}
+	.small {
+		margin-top: 4px;
+		font-size: var(--t-xs);
+	}
+	.breadth {
+		height: 6px;
+		margin-top: 12px;
+		border-radius: 3px;
+		background: var(--down-soft);
+		overflow: hidden;
+	}
+	.breadth span {
+		display: block;
+		height: 100%;
+		background: var(--up);
+	}
+	details {
+		margin-top: 14px;
+		font-size: var(--t-sm);
+	}
+	summary {
+		cursor: pointer;
+		font-weight: 650;
+		color: var(--blue);
+		min-height: 32px;
+		display: flex;
+		align-items: center;
+	}
+	.method {
+		display: grid;
+		gap: 10px;
+		margin-top: 8px;
+		max-width: 64ch;
+	}
+	.segmented {
+		display: flex;
+		gap: 4px;
+		padding: 4px;
+		margin-bottom: 12px;
+		border-radius: 14px;
+		background: var(--sheet);
+	}
+	.segmented button {
+		flex: 1;
+		min-height: 40px;
+		border: 0;
+		border-radius: 10px;
+		background: transparent;
+		color: var(--slate);
+		font-weight: 650;
+		font-size: var(--t-sm);
+		cursor: pointer;
+	}
+	.segmented button span {
+		font-weight: 500;
+	}
+	.segmented button[aria-selected='true'] {
+		background: var(--mist);
+		color: var(--ink);
+	}
+	.search {
+		margin-bottom: 12px;
+	}
+	.explain {
+		margin: 0 8px 12px;
+		font-size: var(--t-sm);
+	}
+	.list {
+		padding: 6px 0;
+		overflow: hidden;
+	}
+	.list :global(.row + .row) {
+		border-top: 1px solid var(--line);
+	}
+	.empty {
+		padding: 24px var(--pad);
+		font-size: var(--t-sm);
+	}
+	.more {
+		width: 100%;
+		margin-top: 12px;
+	}
+	.status {
+		margin: 20px 8px 0;
+		font-size: var(--t-xs);
+	}
+</style>

@@ -1,6 +1,7 @@
-// Optional trigger for an external scheduler: GET /api/cron?key=CRON_KEY&job=quotes|daily|meroshare
+// Optional trigger for an external scheduler: GET /api/cron?key=CRON_KEY&job=quotes|daily|meroshare|signals
 import { env } from '#lib/server/env.ts';
 import { safeEqual } from '#lib/server/crypto.ts';
+import { computeSignals } from '#lib/server/market.ts';
 import { dailyJob, syncMeroShare, syncQuotes } from '#lib/server/sync.ts';
 
 export async function GET({ url }) {
@@ -10,6 +11,7 @@ export async function GET({ url }) {
 	try {
 		if (job === 'daily') await dailyJob();
 		else if (job === 'meroshare') await syncMeroShare();
+		else if (job === 'signals') await computeSignals();
 		else await syncQuotes();
 		return Response.json({ ok: true, job });
 	} catch (err) {

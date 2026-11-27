@@ -40,6 +40,20 @@ Fee and tax rates live in `src/lib/fees.ts` (commission slabs 0.36%–0.24%, min
 
 Tables are created automatically on first boot.
 
+## Signals: what to buy, at what price, and when to sell
+
+Every evening after the close, Kitta downloads five years of daily closes for every listed equity, adjusts them for bonus and right shares (one-day drops past the 10% circuit), and scores each stock 0–100:
+
+- **Value (40):** P/E against the sector median, EPS growth on the same quarter last year, price to book, profitability.
+- **Safety (30):** calm prices, not far above the long-term average, not up a lot in three months, not falling hard this week.
+- **Liquidity (15)** and **trend (15)**.
+
+A stock that scores 75 or more and passes the filters becomes a **buy idea** with a limit-order zone 0.5–1.5 ATR under the last close, a protective stop (10% by default, wider for volatile stocks), a take-half target at 2R and a "stretched" line. Every holding gets a plan: **Add, Hold, Trim, Sell** or **Sell on bounce**, with a trailing stop, the net result at stop and target after fees and CGT, WACC after averaging, and CGT timing.
+
+The rules come from backtests on NEPSE itself (summarised at the top of `src/lib/analysis.ts`). Momentum, breakout and pullback-to-average rules lost money after fees and tax. The dip entry beat buying at the close by about 1.7 points per trade, and volatile or overextended stocks lagged the market. The evidence is recomputed nightly and shown under **Ideas → How Kitta picks**. Fundamentals are not backtested (no point-in-time history). Not investment advice.
+
+**Phone alerts:** install the free [ntfy](https://ntfy.sh) app, subscribe to a hard-to-guess topic, and enter it in Account. You get a push when a holding hits its stop or target, or a watched stock enters its buy zone (checked every 10 minutes in market hours).
+
 ## Deploy on Dokploy
 
 GitHub Actions builds the Docker image and pushes it to `ghcr.io/sabine33/kitta:latest`. Dokploy only pulls it, so your server never compiles anything.

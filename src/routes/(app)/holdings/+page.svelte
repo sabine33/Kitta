@@ -78,7 +78,7 @@
 			</select>
 		</div>
 		{#each list as h (h.symbol)}
-			<HoldingRow {h} metric={sort === 'today' ? 'day' : 'pnl'} />
+			<HoldingRow {h} metric={sort === 'today' ? 'day' : 'pnl'} action={data.actions[h.symbol] ?? null} />
 		{:else}
 			<p class="none muted">No holdings here right now.</p>
 		{/each}

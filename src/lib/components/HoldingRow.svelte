@@ -1,13 +1,14 @@
 <script lang="ts">
 	import type { Holding } from '../types.ts';
 	import { pct, qty, rs, rs2, signed, tone } from '../format.ts';
+	import { ACTION_LABEL, type Action } from '../analysis.ts';
 
-	let { h, metric = 'pnl' }: { h: Holding; metric?: 'pnl' | 'day' } = $props();
+	let { h, metric = 'pnl', action = null }: { h: Holding; metric?: 'pnl' | 'day'; action?: string | null } = $props();
 </script>
 
 <a class="row" href="/holdings/{h.symbol}">
 	<div class="id">
-		<strong>{h.symbol}</strong>
+		<strong>{h.symbol}{#if action && action !== 'hold'}<span class="tag {action}">{ACTION_LABEL[action as Action]}</span>{/if}</strong>
 		<span class="muted">{qty(h.qty)} × {rs2(h.ltp)}</span>
 	</div>
 	<div class="nums">
@@ -43,11 +44,19 @@
 		text-align: right;
 	}
 	strong {
+		display: flex;
+		align-items: center;
+		gap: 8px;
 		font-size: var(--t-md);
 		font-weight: 700;
 		letter-spacing: 0.01em;
 	}
-	.id span,
+	.id .tag {
+		min-height: 20px;
+		padding: 0 7px;
+		font-size: 11px;
+	}
+	.id > span,
 	.nums span:last-child {
 		font-size: var(--t-sm);
 	}

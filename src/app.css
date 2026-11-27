@@ -195,3 +195,35 @@ select {
 		transition: none !important;
 	}
 }
+
+/* Action and status tags, shared by plans and ideas. */
+.tag {
+	display: inline-flex;
+	align-items: center;
+	min-height: 24px;
+	padding: 0 9px;
+	border-radius: 7px;
+	font-size: var(--t-xs);
+	font-weight: 700;
+	white-space: nowrap;
+	background: var(--mist);
+	color: var(--slate);
+}
+.tag.add,
+.tag.in {
+	background: var(--up-soft);
+	color: var(--up);
+}
+.tag.sell {
+	background: var(--down);
+	color: var(--sheet);
+}
+.tag.sell-on-bounce,
+.tag.trim {
+	background: var(--down-soft);
+	color: var(--down);
+}
+.tag.blue {
+	background: var(--blue-soft);
+	color: var(--blue);
+}
