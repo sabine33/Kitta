@@ -77,7 +77,7 @@
 				<a class="opt" class:on={o.id === data.selected} href="?plan={o.id}" aria-current={o.id === data.selected ? 'true' : undefined} data-sveltekit-noscroll data-sveltekit-replacestate>
 					<span class="otop">
 						<strong>{o.title}</strong>
-						{#if o.recommended}<span class="tag add">Suggested</span>{/if}
+						<span class="badges">{#if o.tested}<span class="tag blue">Tested</span>{/if}{#if o.recommended}<span class="tag add">Suggested</span>{/if}</span>
 					</span>
 					<span class="muted">{o.blurb}</span>
 					<span class="pc"><span class="up">+ {o.pros}</span><span class="down">− {o.cons}</span></span>
@@ -99,14 +99,29 @@
 		{#each data.buys.open as t (t.key)}
 			{@render ticket(t, true)}
 		{/each}
-		{#if data.buys.open.length}
+		{#if data.selected === 'six'}
+			<p class="foot muted">
+				{data.slotsFree < 6 ? `${6 - data.slotsFree} of your 6 slots hold swings you’re tracking. ` : ''}These use Rs {rs(data.spend)}. Each slot is Rs {rs(data.budget / 6)}; lots of 10 units leave some of it unspent. There is no stop-loss: in past tests stops made this rule worse. Kitta alerts you when to sell, usually within 4 weeks.
+			</p>
+			{#if data.nextUp.length}
+				<h3 class="sub">Next up for the empty slots</h3>
+				<p class="muted small">Not oversold yet. Each becomes a buy if it closes at or under the price shown. Set an alert and Kitta tells you.</p>
+				{#each data.nextUp as n (n.symbol)}
+					<div class="nu">
+						<span class="what"><a href="/ideas/{n.symbol}"><strong>{n.symbol}</strong></a> <span class="muted small">{n.sector}</span><br /><span class="small">Buy at {rs2(n.trigger)} or under. Now {rs2(n.ltp)}, {n.away.toFixed(1)}%, RSI {n.rsi.toFixed(0)}</span></span>
+						<a class="link" href="/alerts?symbol={n.symbol}&dir=below&price={n.trigger}">Alert me</a>
+					</div>
+				{/each}
+			{/if}
+		{/if}
+		{#if data.buys.open.length && data.selected !== 'six'}
 			<p class="foot muted">
 				These use Rs {rs(data.spend)} and risk about Rs {rs(data.risk)} if every stop is hit ({data.riskPct}% per trade).
 				{#if data.mood && data.mood.sizeFactor < 1}Sizes are cut to {Math.round(data.mood.sizeFactor * 100)}% because the market is {data.mood.level}.{/if}
 			</p>
 		{/if}
-		{#if data.crowdedSkipped.length}
-			<p class="foot muted">Ranked lower because you already hold 30% or more of your portfolio in their sector: {data.crowdedSkipped.join(', ')}.</p>
+		{#if data.crowdedSkipped.length && data.selected !== 'six'}
+			<p class="foot muted">This plan ranks these lower because you already hold 30% or more of your portfolio in their sector: {data.crowdedSkipped.join(', ')}.</p>
 		{/if}
 	</section>
 {/if}
@@ -299,6 +314,31 @@
 	}
 	.nums {
 		font-size: var(--t-xs);
+	}
+	.badges {
+		display: flex;
+		gap: 4px;
+	}
+	.sub {
+		font-size: var(--t-md);
+		margin: 12px 0 2px;
+	}
+	.nu {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 8px;
+		padding: 10px 0;
+		border-top: 1px solid var(--line);
+	}
+	.nu a {
+		color: inherit;
+	}
+	.nu a.link {
+		color: var(--blue);
+		text-decoration: none;
+		display: inline-flex;
+		align-items: center;
 	}
 	.foot {
 		padding: 4px 0 12px;

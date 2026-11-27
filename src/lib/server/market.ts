@@ -11,6 +11,7 @@ import {
 	flags,
 	indicators,
 	isSwingBuy,
+	swingTrigger,
 	swingBacktest,
 	MIN_IDEA_SCORE,
 	MIN_TURNOVER,
@@ -182,7 +183,7 @@ export interface SignalData {
 	adjustments: { date: string; ratio: number }[];
 	asOf: string;
 	/** Oversold swing: buy signal today, and the rule replayed on this stock. */
-	swing: { buy: boolean; bt: BacktestStats };
+	swing: { buy: boolean; bt: BacktestStats; trigger?: number | null };
 	/** Sessions in the stored series, for counting swing hold time. */
 	dates?: string[];
 }
@@ -299,7 +300,7 @@ export function computeSignals(): Promise<Meta> {
 					sectorPe: ctx.sectorPe,
 					adjustments: w.events.slice(0, 5),
 					asOf: w.s.dates[i],
-					swing: { buy: isSwingBuy(w.snap, f), bt: stats(sw.trades) }
+					swing: { buy: isSwingBuy(w.snap, f), bt: stats(sw.trades), trigger: swingTrigger(w.ind.close) }
 				};
 				const from = Math.max(0, w.s.close.length - SERIES_KEEP);
 				const series = { d: w.s.dates.slice(from), c: w.s.close.slice(from).map((x) => Math.round(x * 100) / 100) };

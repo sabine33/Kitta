@@ -14,7 +14,9 @@ export async function load({ url }) {
 		all<{ symbol: string; name: string }>(`SELECT symbol, name FROM securities WHERE instrument = 'Equity' ORDER BY symbol`),
 		symbol ? one<{ ltp: number }>('SELECT ltp FROM quotes WHERE symbol = ?', [symbol]) : Promise.resolve(undefined)
 	]);
-	return { alerts, notifications, devices, symbols, prefill: symbol, prefillLtp: quote ? Number(quote.ltp) : null };
+	const price = Number(url.searchParams.get('price'));
+	const dir = url.searchParams.get('dir') === 'below' ? 'below' : 'above';
+	return { alerts, notifications, devices, symbols, prefill: symbol, prefillLtp: quote ? Number(quote.ltp) : null, prefillPrice: price > 0 ? String(price) : '', prefillDir: dir as 'above' | 'below' };
 }
 
 export const actions = {

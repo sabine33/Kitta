@@ -667,6 +667,31 @@ export function zoneStatus(price: number, low: number, high: number): 'in' | 'ab
 
 export const SWING = { buyBelow: 30, sellAbove: 50, maxHold: 60, minTurnover: 1e7 } as const;
 
+/**
+ * Price at which tomorrow's close would push RSI(14) under the swing buy line.
+ * RSI uses Wilder's averages, so a fall of l takes the averages to G·13/14 and (L·13 + l)/14.
+ */
+export function swingTrigger(close: number[], n = 14, line: number = SWING.buyBelow): number | null {
+	if (close.length < n + 2) return null;
+	let gain = 0;
+	let loss = 0;
+	for (let i = 1; i < close.length; i++) {
+		const d = close[i] - close[i - 1];
+		const g = Math.max(d, 0);
+		const l = Math.max(-d, 0);
+		if (i <= n) {
+			gain += g / n;
+			loss += l / n;
+		} else {
+			gain = (gain * (n - 1) + g) / n;
+			loss = (loss * (n - 1) + l) / n;
+		}
+	}
+	const c = close[close.length - 1];
+	const need = (n - 1) * ((line / (100 - line)) ** -1 * gain - loss);
+	return Math.max(0, Math.floor((c - Math.max(0, need)) * 10) / 10);
+}
+
 export function isSwingBuy(s: Snapshot, f: Fundamentals | null): boolean {
 	return s.rsi < SWING.buyBelow && s.turnover20 >= SWING.minTurnover && !(f && f.eps !== null && f.eps <= 0);
 }

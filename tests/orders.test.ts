@@ -5,8 +5,8 @@ import { DEFAULT_SETTINGS, type HoldingPlan } from '../src/lib/analysis.ts';
 
 const plan = (o: Partial<HoldingPlan>): HoldingPlan => ({ action: 'hold', headline: 'h', reasons: [], stop: 90, target: 130, qty: 0, price: null, priceHigh: null, netAtStop: null, netAtTarget: null, newWacc: null, taxNote: null, urgency: 1, ...o });
 const hold = (symbol: string, o: Partial<OrderInput['holdings'][0]> = {}) => ({ symbol, sector: 'Hydro', qty: 100, ltp: 100, prevClose: 100, value: 10000, ...o });
-const idea = (symbol: string, score: number, sector: string, o: { zone?: string; swing?: boolean } = {}) =>
-	({ symbol, name: symbol, sector, score, kind: 'value', ltp: 100, pct: 0, zone: o.zone ?? 'in', watched: false, held: false, data: { setup: { entryLow: 98, entryHigh: 101, stop: 90, target1: 120 }, swing: { buy: Boolean(o.swing) }, snap: { vol: 0.02 } } }) as never;
+const idea = (symbol: string, score: number, sector: string, o: { zone?: string; swing?: boolean; rsi?: number; trigger?: number; ltp?: number } = {}) =>
+	({ symbol, name: symbol, sector, score, kind: 'value', ltp: o.ltp ?? 100, pct: 0, zone: o.zone ?? 'in', watched: false, held: false, data: { setup: { entryLow: 98, entryHigh: 101, stop: 90, target1: 120 }, swing: { buy: Boolean(o.swing), trigger: o.trigger ?? null }, snap: { vol: 0.02, rsi: o.rsi ?? (o.swing ? 25 : 45), turnover20: 3e7 }, f: null } }) as never;
 const base: OrderInput = { holdings: [], plans: new Map(), ideas: [], swings: [], set: { ...DEFAULT_SETTINGS }, capital: 1_000_000, portfolioValue: 1_000_000, budget: 100_000, sizeFactor: 1, mood: 'mixed' };
 const opt = (r: ReturnType<typeof buildOrders>, id: string) => r.options.find((o) => o.id === id)!;
 
@@ -57,20 +57,45 @@ test('a sector you already hold 30%+ of is ranked below other sectors', () => {
 	assert.deepEqual(r.crowdedSkipped, ['BANK1']);
 });
 
-test('suggested plan follows the market mood', () => {
-	const pick = (mood: OrderInput['mood']) => buildOrders({ ...base, mood }).options.find((o) => o.recommended)!.id;
-	assert.equal(pick('strong'), 'spread');
-	assert.equal(pick('mixed'), 'spread-keep');
-	assert.equal(pick('weak'), 'wait');
-});
-
 test('no budget means no buys, only sells', () => {
 	const r = buildOrders({ ...base, budget: 0, ideas: [idea('A', 100, 'Bank')] });
 	assert.ok(r.options.every((o) => o.buys.length === 0));
 });
 
-test('swing plan lists oversold stocks and marks them as swing buys', () => {
-	const r = buildOrders({ ...base, ideas: [idea('S1', 80, 'Bank', { swing: true }), idea('S2', 78, 'Hydro', { swing: true })] });
-	const s = opt(r, 'swing');
-	assert.deepEqual(s.buys.map((b) => b.kind), ['swing', 'swing']);
+test('6-slot plan: only oversold stocks, most oversold first, at most two per sector, no stop', () => {
+	const ideas = [
+		idea('B1', 90, 'Bank', { swing: true, rsi: 20 }), idea('B2', 90, 'Bank', { swing: true, rsi: 21 }), idea('B3', 99, 'Bank', { swing: true, rsi: 22 }),
+		idea('H1', 80, 'Hydro', { swing: true, rsi: 28 }), idea('TOP', 100, 'Life')
+	];
+	const r = buildOrders({ ...base, budget: 60_000, ideas });
+	const six = opt(r, 'six');
+	assert.deepEqual(six.buys.map((t) => t.symbol), ['B1', 'B2', 'H1']);
+	assert.ok(six.buys.every((t) => t.kind === 'swing' && t.stop === null && t.qty === 100));
+	assert.ok(six.spend <= 60_000);
+	assert.ok(six.tested && six.recommended);
+});
+
+test('swings you already track use up slots', () => {
+	const ideas = ['A', 'B', 'C', 'D', 'E', 'F'].map((s, k) => idea(s, 80, 'S' + k, { swing: true }));
+	const tracked = [1, 2, 3, 4].map((k) => ({ symbol: 'T' + k, entryDate: '2026-11-01', entryPrice: 1, qty: 10, ltp: 1, rsi: 40, sessions: 3, exit: null }));
+	const r = buildOrders({ ...base, ideas, swings: tracked });
+	assert.equal(opt(r, 'six').buys.length, 2);
+	assert.equal(r.slotsFree, 2);
+});
+
+test('next up fills empty slots with the stocks closest to their buy price', () => {
+	const ideas = [
+		idea('NOW', 80, 'Bank', { swing: true }),
+		idea('FAR', 80, 'Hydro', { trigger: 80 }), idea('NEAR', 80, 'Hydro', { trigger: 97 }), idea('MID', 80, 'Life', { trigger: 92 }),
+		idea('NONE', 80, 'Life')
+	];
+	const r = buildOrders({ ...base, ideas });
+	assert.deepEqual(r.nextUp.map((n) => n.symbol), ['NEAR', 'MID', 'FAR']);
+	assert.equal(Math.round(r.nextUp[0].away), -3);
+});
+
+test('no budget suggests waiting', () => {
+	const r = buildOrders({ ...base, budget: 0, ideas: [idea('A', 100, 'Bank', { swing: true })] });
+	assert.equal(r.options.find((o) => o.recommended)!.id, 'wait');
+	assert.ok(r.options.every((o) => o.buys.length === 0));
 });

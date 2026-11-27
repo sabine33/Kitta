@@ -100,7 +100,7 @@ npm run dev
 
 ## What next, Alerts and safety
 
-- **What next** (`/next`): today's sells and buys with units and limit prices for TMS. Enter your cash and pick one of five plans (spread over 3, spread and keep 40%, single best pick, swing dips, wait). Picks avoid sectors you already hold 30%+ of, and limits stay inside the ±10% daily circuit. "I placed it" removes an order from the list; for swing buys it also starts exit tracking. Kitta never places orders.
+- **What next** (`/next`): today's sells and buys with units and limit prices for TMS. Enter your cash and pick a plan. The suggested, backtested one is **6 slots**: cash in six equal parts, each bought only when a liquid, profitable stock is oversold (RSI < 30), at most two per sector, sold when RSI > 50 or after 60 sessions, no stop-loss. Rs 50,000 backtest May 2023–Nov 2026 after all fees and CGT: +3.4%/yr, worst drop 12%; without the sector limit −3.4%/yr; random −3.9%; stops made it worse; holding the 6 most-traded stocks +5.1%/yr with a 22% drop. Empty slots list the stocks closest to their buy price, with an alert link. The score-based plans are labelled untested and avoid sectors you already hold 30%+ of, and limits stay inside the ±10% daily circuit. "I placed it" removes an order from the list; for swing buys it also starts exit tracking. Kitta never places orders.
 - **Alerts** (`/alerts`): your own price alerts (above or below a price, one-shot, re-armable) plus a log of the last 40 notifications. Checked every 10 minutes in market hours.
 - NEPSE trades **Monday to Friday**, 11:00–15:00 NPT. Intraday alerts only fire when the feed's prices are dated today, so holidays stay quiet.
 - Login locks an address for 15 minutes after five wrong passwords. Risk per trade is limited to 3%.

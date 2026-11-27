@@ -74,3 +74,15 @@ test('a holding below its trailing stop is a sell', () => {
 	const plan = planHolding({ qty: 100, ltp: snap.price, wacc: 210, cost: 21_000, pnlPct: -30, weight: 0.1, lots: [] }, snap, null, parts, null, null);
 	assert.equal(plan.action, 'sell');
 });
+
+import { rsi as rsiOf, swingTrigger } from '../src/lib/analysis.ts';
+test('swing trigger: closing at the trigger price takes RSI just under 30', () => {
+	const c: number[] = [];
+	let x = 100;
+	for (let i = 0; i < 200; i++) c.push((x *= 1 + Math.sin(i / 3) * 0.02));
+	const t = swingTrigger(c)!;
+	const at = rsiOf([...c, t]).at(-1)!;
+	const above = rsiOf([...c, t + 0.5]).at(-1)!;
+	assert.ok(at < 30, `RSI at trigger ${at}`);
+	assert.ok(above >= 29.5, `RSI just above trigger ${above}`);
+});

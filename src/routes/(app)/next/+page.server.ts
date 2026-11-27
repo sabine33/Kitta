@@ -17,7 +17,7 @@ export async function load({ url }) {
 		getSwings().catch(() => []),
 		getPlaced()
 	]);
-	const { sells, options, budget, crowdedSkipped } = buildOrders({
+	const { sells, options, budget, crowdedSkipped, nextUp, slotsFree } = buildOrders({
 		holdings: portfolio.holdings.map((h) => ({ symbol: h.symbol, sector: h.sector, qty: h.qty, ltp: h.ltp, prevClose: h.prevClose, value: h.value })),
 		plans,
 		ideas,
@@ -43,6 +43,8 @@ export async function load({ url }) {
 		risk: selected.buys.filter((t) => !placed[t.key]).reduce((a, t) => a + (t.risk ?? 0), 0),
 		budget,
 		crowdedSkipped,
+		nextUp: selected.id === 'six' ? nextUp : [],
+		slotsFree,
 		placed,
 		mood: meta?.mood ?? null,
 		computedAt: meta?.computedAt ?? null,

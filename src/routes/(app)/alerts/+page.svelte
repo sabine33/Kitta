@@ -1,16 +1,18 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { untrack } from 'svelte';
 	import PushToggle from '#lib/components/PushToggle.svelte';
 	import { ago, rs2 } from '#lib/format.ts';
 
 	let { data, form } = $props();
-	let dir = $state<'above' | 'below'>('above');
+	// Seeded once from the link that opened the page (e.g. “Alert me” on What next).
+	let dir = $state<'above' | 'below'>(untrack(() => data.prefillDir));
 	const active = $derived(data.alerts.filter((a) => !a.firedAt));
 	const fired = $derived(data.alerts.filter((a) => a.firedAt));
 	const away = (a: { ltp: number | null; price: number }) => (a.ltp ? ((a.price / a.ltp - 1) * 100).toFixed(1) : null);
 	/** Quick targets from the current price. */
 	const quick = $derived(data.prefillLtp ? [5, 10, -5, -10].map((p) => ({ p, price: Math.round(data.prefillLtp! * (1 + p / 100) * 10) / 10 })) : []);
-	let price = $state('');
+	let price = $state(untrack(() => data.prefillPrice));
 </script>
 
 <svelte:head><title>Alerts · Kitta</title></svelte:head>
