@@ -97,3 +97,10 @@ npm run dev
 - Price history isn't adjusted for bonus or rights issues, so the chart shows a drop on book-close days.
 - Realised P&L needs sell prices, which MeroShare doesn't expose. Phase 2 can add manual sell entries or a TMS import.
 - Sell/hold/add signals and alerts (Phase 3).
+
+## What next, Alerts and safety
+
+- **What next** (`/next`): today's sells and buys with units and limit prices for TMS. Enter your cash and pick one of five plans (spread over 3, spread and keep 40%, single best pick, swing dips, wait). Picks avoid sectors you already hold 30%+ of, and limits stay inside the ±10% daily circuit. "I placed it" removes an order from the list; for swing buys it also starts exit tracking. Kitta never places orders.
+- **Alerts** (`/alerts`): your own price alerts (above or below a price, one-shot, re-armable) plus a log of the last 40 notifications. Checked every 10 minutes in market hours.
+- NEPSE trades **Monday to Friday**, 11:00–15:00 NPT. Intraday alerts only fire when the feed's prices are dated today, so holidays stay quiet.
+- Login locks an address for 15 minutes after five wrong passwords. Risk per trade is limited to 3%.

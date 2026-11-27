@@ -27,6 +27,7 @@
 		<span class={tone(h.dayPct)}>{signed(h.ltp - h.prevClose, rs2)} ({pct(h.dayPct)})</span>
 	</p>
 </header>
+<p class="alertme"><a href="/alerts?symbol={h.symbol}">Alert me at a price</a></p>
 
 <section class="sheet chart-sheet">
 	<Chart
@@ -312,5 +313,10 @@
 		font-size: var(--t-sm);
 		font-weight: 650;
 		color: var(--blue);
+	}
+	.alertme {
+		margin: -4px 8px 12px;
+		font-size: var(--t-sm);
+		font-weight: 600;
 	}
 </style>

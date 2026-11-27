@@ -185,9 +185,10 @@
 </section>
 
 {#if !i.held}
+	<a class="btn quiet alertlink" href="/alerts?symbol={i.symbol}">Alert me at a price</a>
 	<form method="POST" action="?/watch" use:enhance class="watch">
 		<button class="btn {i.watched ? 'quiet' : ''}">{i.watched ? 'Stop watching' : 'Watch for the buy zone'}</button>
-		<p class="muted">{i.watched ? 'You get an alert when the price enters the buy zone.' : 'Get an alert when the price enters the buy zone. Set up alerts in Account.'}</p>
+		<p class="muted">{i.watched ? 'You get an alert when the price enters the buy zone.' : 'Get an alert when the price enters the buy zone. Turn on notifications in Alerts.'}</p>
 	</form>
 {/if}
 
@@ -367,6 +368,10 @@
 	.hint {
 		margin-top: 14px;
 		font-size: var(--t-xs);
+	}
+	.alertlink {
+		width: 100%;
+		margin-top: 12px;
 	}
 	.watch {
 		display: grid;

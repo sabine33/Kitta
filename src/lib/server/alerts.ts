@@ -73,7 +73,24 @@ export async function eveningAlerts(): Promise<Alert[]> {
 	return out;
 }
 
-async function deliver(a: Alert, topic: string): Promise<boolean> {
+export interface Sent {
+	at: string;
+	title: string;
+	body: string;
+	url: string;
+	tone: Alert['tone'];
+}
+
+/** The last 40 notifications Kitta sent, so you can see what you may have missed. */
+export const getNotifications = async () => (await getKv<Sent[]>('notif_log')) ?? [];
+
+async function record(a: Alert) {
+	const log = await getNotifications();
+	log.unshift({ at: new Date().toISOString(), title: a.title, body: a.body, url: a.url, tone: a.tone });
+	await setKv('notif_log', log.slice(0, 40));
+}
+
+export async function deliver(a: Alert, topic: string): Promise<boolean> {
 	let ok = (await sendPush({ title: a.title, body: a.body, url: a.url, tag: a.key }).catch(() => 0)) > 0;
 	if (topic) {
 		const res = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
@@ -84,6 +101,7 @@ async function deliver(a: Alert, topic: string): Promise<boolean> {
 		}).catch(() => null);
 		ok ||= Boolean(res?.ok);
 	}
+	if (ok && a.key !== 'test') await record(a).catch(() => undefined);
 	return ok;
 }
 

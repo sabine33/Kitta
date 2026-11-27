@@ -78,6 +78,16 @@ const SCHEMA = [
 		last TEXT NOT NULL
 	)`,
 	`CREATE TABLE IF NOT EXISTS swings (symbol TEXT PRIMARY KEY, entry_date TEXT NOT NULL, entry_price REAL NOT NULL, qty REAL)`,
+	`CREATE TABLE IF NOT EXISTS price_alerts (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		symbol TEXT NOT NULL,
+		dir TEXT NOT NULL,
+		price REAL NOT NULL,
+		note TEXT,
+		created_at TEXT NOT NULL,
+		fired_at TEXT,
+		fired_price REAL
+	)`,
 	`CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, sub TEXT NOT NULL, created_at TEXT NOT NULL)`,
 	`CREATE TABLE IF NOT EXISTS watchlist (symbol TEXT PRIMARY KEY, added_at TEXT NOT NULL)`,
 	`CREATE TABLE IF NOT EXISTS sync_log (

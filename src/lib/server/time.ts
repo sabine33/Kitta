@@ -11,8 +11,8 @@ export function npt(date = new Date()) {
 	};
 }
 
-/** NEPSE trades 11:00–15:00 NPT. Holidays are caught by the feed's own market-status flag. */
+/** NEPSE trades Monday to Friday, 11:00–15:00 NPT (Sunday and Saturday are closed since April 2026). Holidays are caught by checking the prices are from today. */
 export function inTradingWindow(date = new Date()): boolean {
 	const t = npt(date);
-	return t.weekday !== 6 && t.minutes >= 10 * 60 + 55 && t.minutes <= 15 * 60 + 20;
+	return t.weekday !== 0 && t.weekday !== 6 && t.minutes >= 10 * 60 + 55 && t.minutes <= 15 * 60 + 20;
 }

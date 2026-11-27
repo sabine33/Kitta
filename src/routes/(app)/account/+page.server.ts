@@ -59,20 +59,22 @@ export const actions = {
 	},
 	settings: async ({ request }) => {
 		const f = await request.formData();
-		const num = (k: string, lo: number, hi: number, d: number) => {
+		const num = (k: string, lo: number, hi: number) => {
 			const v = Number(f.get(k));
-			return Number.isFinite(v) && v >= lo && v <= hi ? v : d;
+			return Number.isFinite(v) && v >= lo && v <= hi ? v : null;
 		};
 		const cur = await getSettings();
 		const topic = String(f.get('ntfyTopic') ?? '').trim();
 		if (topic && !/^[A-Za-z0-9_-]{6,64}$/.test(topic)) return fail(400, { error: 'Alert topic: 6–64 letters, numbers, - or _.' });
-		await setKv('settings', {
-			riskPct: num('riskPct', 0.25, 5, cur.riskPct),
-			maxPositionPct: num('maxPositionPct', 5, 50, cur.maxPositionPct),
-			stopPct: num('stopPct', 5, 20, cur.stopPct),
-			cash: num('cash', 0, 1e10, 0),
-			ntfyTopic: topic
-		});
+		const riskPct = num('riskPct', 0.25, 3);
+		const maxPositionPct = num('maxPositionPct', 5, 50);
+		const stopPct = num('stopPct', 5, 20);
+		const cash = num('cash', 0, 1e10);
+		if (riskPct === null) return fail(400, { error: 'Risk per trade must be between 0.25% and 3%. Most traders stay at 1–2%.' });
+		if (maxPositionPct === null) return fail(400, { error: 'Max in one stock must be between 5% and 50%.' });
+		if (stopPct === null) return fail(400, { error: 'Default stop must be between 5% and 20%.' });
+		if (cash === null) return fail(400, { error: 'Cash must be a number, 0 or more.' });
+		await setKv('settings', { ...cur, riskPct, maxPositionPct, stopPct, cash, ntfyTopic: topic });
 		return { done: 'Rules saved.' };
 	},
 	testAlert: async () => {

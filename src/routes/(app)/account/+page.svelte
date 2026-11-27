@@ -86,8 +86,8 @@
 		<div class="two">
 			<div class="field">
 				<label for="risk">Risk per trade, %</label>
-				<input id="risk" name="riskPct" type="number" inputmode="decimal" min="0.25" max="5" step="0.25" value={data.settings.riskPct} />
-				<small>Loss if a stop is hit, as a share of capital</small>
+				<input id="risk" name="riskPct" type="number" inputmode="decimal" min="0.25" max="3" step="0.25" value={data.settings.riskPct} />
+				<small class:warn={data.settings.riskPct > 2}>{data.settings.riskPct > 2 ? `${data.settings.riskPct}% is high. A few losing trades in a row would hurt. Try 1–2%.` : 'Loss if a stop is hit, as a share of capital'}</small>
 			</div>
 			<div class="field">
 				<label for="max">Max in one stock, %</label>
@@ -141,6 +141,7 @@
 			<button class="btn danger" disabled={!!busy}>Disconnect MeroShare</button>
 		</form>
 	{/if}
+	<p class="muted small"><a href="/activity">Demat history</a></p>
 	<form method="POST" action="?/signout">
 		<button class="btn quiet">Sign out</button>
 	</form>
@@ -248,5 +249,9 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;
+	}
+	small.warn {
+		color: var(--down);
+		font-weight: 600;
 	}
 </style>
