@@ -77,7 +77,7 @@
 					<span class="what"><strong>{z.symbol}</strong><span class="muted">Limit {rs2(z.low)}–{rs2(z.high)}, score {z.score}</span></span>
 				</a>
 			{/each}
-			<a class="more" href="/orders">Orders to place in TMS</a>
+			<a class="more" href="/next">What next: orders to place</a>
 			<a class="more" href="/ideas">See all buy ideas</a>
 		</section>
 	{/if}

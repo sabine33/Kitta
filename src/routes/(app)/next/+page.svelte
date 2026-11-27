@@ -26,11 +26,17 @@
 	};
 </script>
 
-<svelte:head><title>Orders · Kitta</title></svelte:head>
+<svelte:head><title>What next · Kitta</title></svelte:head>
 
 <header class="top">
-	<h1>Orders for the next session</h1>
-	<p class="muted">Enter these on TMS, or queue them as after-market orders tonight. Kitta never places orders for you.</p>
+	<h1>What next</h1>
+	<p class="muted">Today's sells and buys, best first. Enter them on TMS, or queue them as after-market orders tonight. Kitta never places orders for you.</p>
+	{#if data.sells.length || data.buys.length}
+		<p class="sum">
+			{#if data.sells.length}<strong>Sell first:</strong> {data.sells.filter((t) => t.timing === 'now').map((t) => t.symbol).join(', ') || 'nothing yet, only resting orders'}.{/if}
+			{#if data.buys.length}<strong>Buy next:</strong> {data.buys[0].symbol}{data.buys[0].timing === 'wait' ? ', at the dip price' : ''}.{/if}
+		</p>
+	{/if}
 </header>
 
 {#if !all.length && !data.skipped}
@@ -89,6 +95,14 @@
 		font-size: var(--t-xl);
 		font-weight: 800;
 		margin-bottom: 4px;
+	}
+	.sum {
+		margin-top: 10px;
+		padding: 12px 14px;
+		border-radius: var(--r-control);
+		background: var(--blue-soft);
+		color: var(--blue);
+		font-size: var(--t-sm);
 	}
 	.all {
 		width: 100%;

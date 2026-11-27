@@ -4,6 +4,7 @@
 
 	const tabs = [
 		{ href: '/', label: 'Overview', icon: 'M3 12.5 12 4l9 8.5M5.5 10.5V20h13v-9.5' },
+		{ href: '/next', label: 'What next', icon: 'M5 12h14M13 6l6 6-6 6' },
 		{ href: '/holdings', label: 'Holdings', icon: 'M4 6h16M4 12h16M4 18h10' },
 		{ href: '/ideas', label: 'Ideas', icon: 'M12 3v3M12 18v3M3 12h3M18 12h3M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z' },
 		{ href: '/activity', label: 'Activity', icon: 'M4 17l5-5 4 4 7-8' },
@@ -43,7 +44,7 @@
 		bottom: 0;
 		z-index: 10;
 		display: grid;
-		grid-template-columns: repeat(5, 1fr);
+		grid-template-columns: repeat(6, 1fr);
 		max-width: 560px;
 		margin: 0 auto;
 		padding: 6px 8px calc(6px + var(--safe-b));
