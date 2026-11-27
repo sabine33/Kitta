@@ -5,6 +5,8 @@ import { startScheduler } from '#lib/server/scheduler.ts';
 import { db } from '#lib/server/db.ts';
 
 export const init: ServerInit = async () => {
+	// A stray rejection from a background job should be logged, never crash the server.
+	process.on('unhandledRejection', (err) => console.error('[unhandledRejection]', err));
 	await db(); // create tables on boot
 	startScheduler();
 };

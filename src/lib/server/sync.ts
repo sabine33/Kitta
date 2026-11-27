@@ -38,13 +38,20 @@ export async function disconnect(): Promise<void> {
 	await run('DELETE FROM transactions');
 }
 
-let running: Promise<unknown> | null = null;
+let running: Promise<void> | null = null;
 
 /** One job at a time: MeroShare is rate-limited and Turso writes are batched. */
 function exclusive<T>(fn: () => Promise<T>): Promise<T> {
-	const next = (running ?? Promise.resolve()).catch(() => undefined).then(fn);
-	running = next.finally(() => {
-		if (running === next) running = null;
+	const next = (running ?? Promise.resolve()).then(fn);
+	// The queue tail must never reject, or a failed job would surface as an
+	// unhandled rejection and take the server down. Callers still see the error via `next`.
+	const tail = next.then(
+		() => undefined,
+		() => undefined
+	);
+	running = tail;
+	void tail.then(() => {
+		if (running === tail) running = null;
 	});
 	return next;
 }
