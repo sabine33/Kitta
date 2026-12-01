@@ -1,0 +1,27 @@
+# Wakes Kitta when it runs on a serverless host (Vercel) that has no background timer.
+# Every 10 minutes from 10:45 to 15:45 Nepal time on weekdays, plus three evening runs for the daily job.
+# Needs repository secrets KITTA_URL (e.g. https://kitta.vercel.app) and CRON_KEY.
+name: Schedule
+on:
+  schedule:
+    - cron: '*/10 5-9 * * 1-5' # 10:45-15:35 NPT
+    - cron: '10,40 10 * * 1-5' # 15:55 and 16:25 NPT: daily job after the close
+    - cron: '15 13 * * 1-5' # 19:00 NPT: catch-up if the first runs failed
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'tick, quotes, daily, meroshare or signals'
+        default: tick
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Call Kitta
+        env:
+          KITTA_URL: ${{ secrets.KITTA_URL }}
+          CRON_KEY: ${{ secrets.CRON_KEY }}
+          JOB: ${{ inputs.job || 'tick' }}
+        run: |
+          if [ -z "$KITTA_URL" ] || [ -z "$CRON_KEY" ]; then echo "KITTA_URL or CRON_KEY not set; skipping"; exit 0; fi
+          curl -fsS --max-time 320 -H "Authorization: Bearer $CRON_KEY" "$KITTA_URL/api/cron?job=$JOB"

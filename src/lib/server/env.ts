@@ -27,7 +27,8 @@ export const env = {
 	get cronKey() {
 		return process.env.CRON_KEY?.trim() || undefined;
 	},
+	/** Serverless hosts (Vercel) have no long-running process, so jobs come in through /api/cron instead. */
 	get schedulerEnabled() {
-		return process.env.DISABLE_SCHEDULER !== '1';
+		return process.env.DISABLE_SCHEDULER !== '1' && !process.env.VERCEL;
 	}
 };

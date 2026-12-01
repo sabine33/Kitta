@@ -104,3 +104,12 @@ npm run dev
 - **Alerts** (`/alerts`): your own price alerts (above or below a price, one-shot, re-armable) plus a log of the last 40 notifications. Checked every 10 minutes in market hours.
 - NEPSE trades **Monday to Friday**, 11:00–15:00 NPT. Intraday alerts only fire when the feed's prices are dated today, so holidays stay quiet.
 - Login locks an address for 15 minutes after five wrong passwords. Risk per trade is limited to 3%.
+
+## Deploy on Vercel
+
+The same repo deploys to Vercel (the build switches to `@sveltejs/adapter-vercel` when `VERCEL` is set; Docker still uses adapter-node).
+
+1. Import the repo in Vercel. Set `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `APP_PASSWORD`, `APP_SECRET` (the same secret as before, or stored MeroShare credentials can't be decrypted) and `CRON_KEY`.
+2. Vercel has no background timer, and Hobby crons run once a day. `.github/workflows/schedule.yml` calls `/api/cron?job=tick` every 10 minutes in market hours and after the close. Add repository secrets `KITTA_URL` and `CRON_KEY`.
+3. `vercel.json` adds one daily Vercel cron as a backup (set `CRON_SECRET` to the same value as `CRON_KEY`).
+4. Don't run the Docker deployment against the same database at the same time, or both send alerts; set `DISABLE_SCHEDULER=1` there or stop it.
